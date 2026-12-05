@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>אי הסוחרים</title>
+<style>
+/* VOICE: a friendly board game night for two.
+   IDEA: a printed game board — hex island in a deep sea, cardboard tokens, wooden pieces.
+   PICTURE: the island itself, large, with roads and houses drawn as pieces.
+   COLOUR and TYPE: sea teal ground, terrain colours on the tiles, ivory card panels; Secular One + Heebo.
+   LAYOUT: board beside a card-table panel on wide screens; board then panel on phones. */
+:root{color-scheme:light dark;--sea:light-dark(#0e6a7e,#08313d);--sea2:light-dark(#0b5768,#062631);--card:light-dark(#fbf5e6,#1d2a30);--ink:light-dark(#1d1d1b,#f1ece0);--mut:light-dark(#6b645a,#a9b3b5);--line:light-dark(#e2d8c2,#33444b);--red:#d64541;--blue:#2453b3;--acc:#f2b33d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3{font-family:"Secular One",Heebo,sans-serif;font-weight:400;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:14px max(2vw,10px) 28px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#fff}
+.top h1{font-size:clamp(30px,5vw,44px);flex:1}
+.top .code{background:rgba(255,255,255,.14);padding:6px 12px;border-radius:10px;font-weight:600;direction:ltr}
+.tb{border:0;border-radius:10px;padding:8px 14px;min-height:42px;background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.boardbox{position:relative;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.12),transparent 65%);border-radius:24px}
+#board{width:100%;height:auto;display:block;touch-action:manipulation}
+#board .hot{cursor:pointer}
+@keyframes pulse{50%{opacity:.45}}
+.pulse{animation:pulse 1.2s infinite}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+<header class="top"><h1>אי הסוחרים</h1><span class="code" id="codeTag" hidden></span><button class="tb" id="menuBtn">משחק חדש</button></header>
+<section class="boardbox"><svg id="board" viewBox="-266 -244 532 488" role="img" aria-label="לוח המשחק"></svg></section>
+
+<style>
+.side{display:grid;gap:12px}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.turn{display:flex;align-items:center;gap:10px}
+.chip{width:16px;height:16px;border-radius:5px;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.turn h2{font-size:24px;flex:1}
+.hint{color:var(--mut);margin:4px 0 0;font-size:15px}
+.dice{display:flex;gap:8px;align-items:center;margin-top:10px}
+.die{width:44px;height:44px;border-radius:10px;background:#fff;color:#1d1d1b;display:grid;place-items:center;font:800 22px Heebo;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 2px 0 rgba(0,0,0,.25)}
+.sum{font:400 28px "Secular One";margin-inline-start:6px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.a{border:0;border-radius:12px;min-height:54px;padding:6px 8px;background:var(--line);color:var(--ink);font-weight:600;display:grid;place-items:center;gap:2px;line-height:1.1}
+.a small{font-weight:400;font-size:13px;color:var(--mut);display:flex;gap:2px}
+.a[aria-pressed=true]{background:var(--acc);color:#1d1d1b}.a[aria-pressed=true] small{color:#3a2c00}
+.a.main{background:#1f7a52;color:#fff}.a.main small{color:#d9f5e6}
+.a:disabled{opacity:.4;cursor:not-allowed}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px}
+.hand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.rc{border-radius:10px;padding:6px 2px;text-align:center;color:#1d1d1b;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.rc b{display:block;font:400 24px "Secular One"}
+.rc span{font-size:13px;font-weight:600}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.pl:first-of-type{border-top:0}
+.pl .nm{flex:1;font-weight:600}
+.pl .vp{font:400 26px "Secular One";white-space:nowrap}
+.pl .meta{font-size:13px;color:var(--mut)}
+.offer{background:var(--acc);color:#1d1d1b}
+.offer .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.b{border:0;border-radius:10px;min-height:44px;padding:8px 14px;background:#1f7a52;color:#fff;font-weight:600;flex:1}
+.b.alt{background:rgba(0,0,0,.12);color:inherit}
+.log{max-height:170px;overflow:auto;margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+.log li{padding:3px 0;border-top:1px dashed var(--line)}
+.log li:first-child{border-top:0;font-weight:600}
+.costs{font-size:13px;color:var(--mut);margin:8px 0 0}
+.devs{grid-column:1/-1;display:grid;gap:6px;margin-top:4px}
+.dv{display:flex;gap:10px;align-items:center;background:var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+.dv>div{flex:1}.dv span{color:var(--mut);font-size:13px}.dv em{font-style:normal;color:var(--mut);font-size:13px}.dv .b{flex:none;min-height:40px}.dv .b:disabled{opacity:.4}
+</style>
+<aside class="side">
+  <div class="card"><div class="turn"><span class="chip" id="tChip"></span><h2 id="tName">—</h2></div><p class="hint" id="hint"></p>
+    <div class="dice" id="dice" dir="ltr"></div></div>
+  <div class="card offer" id="offer" hidden></div>
+  <div class="card"><div class="acts" id="acts"></div><p class="costs">יישוב = 1 · עיר = 2 · הדרך הארוכה (5+) = 2 · הצבא הגדול (3+ אבירים) = 2 · קלף נקודת ניצחון = 1</p></div>
+  <div class="card"><h3 style="font-size:20px" id="handT">הקלפים שלך</h3><div class="hand" id="hand"></div></div>
+  <div class="card" id="players"></div>
+  <div class="card"><h3 style="font-size:20px">יומן</h3><ul class="log" id="log"></ul></div>
+</aside>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(3,20,26,.62);display:none;place-items:center;padding:14px;z-index:9}
+.ov.on{display:grid}
+.dlg{background:var(--card);color:var(--ink);border-radius:20px;padding:22px 20px;width:min(100%,440px);max-height:94vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.dlg h2{font-size:30px;margin-bottom:6px}
+.dlg p{margin:6px 0 10px}
+.dlg label{display:block;font-weight:600;margin:10px 0 4px}
+.dlg input,.dlg select{width:100%;min-height:46px;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;color:#111;font-size:16px}
+.dlg input.cd{direction:ltr;text-align:center;text-transform:uppercase;font-weight:800;letter-spacing:6px;font-size:22px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--line);padding:4px;border-radius:12px;margin:10px 0}
+.seg button{border:0;border-radius:9px;min-height:42px;background:none;color:var(--ink);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.err{color:#c0392b;font-weight:600;min-height:22px;margin:8px 0 0}
+.note{font-size:14px;color:var(--mut)}
+.big{direction:ltr;text-align:center;font:800 40px Heebo;letter-spacing:8px;background:#fff;color:var(--blue);border:2px dashed var(--blue);border-radius:14px;padding:8px;margin:8px 0}
+.tr{display:grid;grid-template-columns:5.5em 1fr 1fr;gap:6px;align-items:center;margin:6px 0}
+.tr .h{font-size:13px;color:var(--mut);text-align:center}
+.st{display:flex;align-items:center;justify-content:center;gap:4px}
+.st button{width:36px;height:36px;border:0;border-radius:8px;background:var(--line);color:var(--ink);font-weight:800}
+.st b{min-width:1.5em;text-align:center;font-size:18px}
+.pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pick button{border:3px solid transparent;border-radius:10px;min-height:52px;color:#1d1d1b;font-weight:600}
+.pick button[aria-pressed=true]{border-color:var(--ink)}
+.pick button:disabled{opacity:.35}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#fff;color:#111;font-weight:700;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.toast.on{opacity:1}
+</style>
+<div class="ov" id="ov"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const RES=['עץ','חימר','צמר','חיטה','אבן'],RCOL=['#4f9a4a','#d9774a','#b5dd7a','#f0cf6a','#aab4bf'];
+const TER=[{n:'יער',r:0,c:'#3d8a45',d:'#2c6a33'},{n:'מחצבת חימר',r:1,c:'#c8643b',d:'#9e4a2a'},{n:'מרעה',r:2,c:'#9ccc65',d:'#76a744'},{n:'שדות',r:3,c:'#e8c24f',d:'#c19c2f'},{n:'הרים',r:4,c:'#8d99a6',d:'#69747f'},{n:'מדבר',r:-1,c:'#e6d3a3',d:'#c7b27f'}];
+const DEV=[{n:'אביר',d:'מזיזים את השודד וגונבים קלף. מי שמשחק 3 אבירים ומעלה זוכה בצבא הגדול ובעוד 2 נקודות'},{n:'נקודת ניצחון',d:'נקודה סודית — נחשפת כשמנצחים'},{n:'בניית דרכים',d:'בונים 2 דרכים בחינם'},{n:'שנת שפע',d:'לוקחים 2 משאבים לבחירה מהבנק'},{n:'מונופול',d:'בוחרים משאב, והיריב נותן לכם את כל הקלפים שלו מהסוג הזה'}];
+const COST={r:[1,1,0,0,0],s:[1,1,1,1,0],c:[0,0,0,2,3],d:[0,0,1,1,1]},LIM={r:15,s:5,c:4},PC=['#d64541','#2453b3'],PN=['אדום','כחול'],ORDER=[0,1,1,0];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+// ---------- geometry (fixed island of 19 hexes) ----------
+const R=50,HX=[],V=[],E=[],vmap={},emap={};
+for(let r=-2;r<=2;r++)for(let q=-2;q<=2;q++)if(Math.abs(q+r)<=2)HX.push({q,r,x:Math.sqrt(3)*R*(q+r/2),y:1.5*R*r,v:[],nb:[]});
+HX.forEach((h,hi)=>{for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-30),x=h.x+R*Math.cos(a),y=h.y+R*Math.sin(a),key=Math.round(x)+','+Math.round(y);
+  if(vmap[key]==null){vmap[key]=V.length;V.push({x,y,h:[],n:[],e:[]})}const vi=vmap[key];V[vi].h.push(hi);h.v.push(vi)}
+  for(let k=0;k<6;k++){const a=h.v[k],b=h.v[(k+1)%6],key=Math.min(a,b)+'-'+Math.max(a,b);if(emap[key]==null){emap[key]=E.length;E.push({a,b});V[a].n.push(b);V[b].n.push(a);V[a].e.push(emap[key]);V[b].e.push(emap[key])}}});
+HX.forEach((h,i)=>HX.forEach((g,j)=>{if(i!==j&&h.v.filter(v=>g.v.includes(v)).length===2)h.nb.push(j)}));
+// 9 harbours on the coast, spaced 3,3,4 around the island
+const COAST=E.map((e,i)=>({i,h:HX.findIndex(h=>h.v.includes(e.a)&&h.v.includes(e.b)),n:HX.filter(h=>h.v.includes(e.a)&&h.v.includes(e.b)).length})).filter(c=>c.n===1)
+  .map(c=>{const e=E[c.i],mx=(V[e.a].x+V[e.b].x)/2,my=(V[e.a].y+V[e.b].y)/2;return{...c,mx,my,ang:Math.atan2(my,mx)}}).sort((a,b)=>a.ang-b.ang);
+const PORTPOS=[0,3,6,10,13,16,20,23,26].map(k=>{const c=COAST[k],H=HX[c.h],dx=c.mx-H.x,dy=c.my-H.y,l=Math.hypot(dx,dy);return{e:c.i,x:c.mx+dx/l*24,y:c.my+dy/l*24}});
+
+// ---------- rules ----------
+function newGame(n0,n1,online,target){
+  const t=shuffle([0,0,0,0,1,1,1,2,2,2,2,3,3,3,3,4,4,4,5]);let nums;
+  for(let tries=0;tries<500;tries++){const pool=shuffle([2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12]);let k=0;nums=t.map(x=>x===5?0:pool[k++]);
+    if(!HX.some((h,i)=>(nums[i]===6||nums[i]===8)&&h.nb.some(j=>nums[j]===6||nums[j]===8)))break}
+  return fix({hx:t.map((x,i)=>({t:x,n:nums[i]})),rob:t.indexOf(5),vb:{},eb:{},P:[{name:n0},{name:n1}],
+    turn:0,phase:online?'wait':'setup',su:0,sub:'s',lastV:-1,dice:null,log:['המשחק התחיל — כל שחקן מציב שני יישובים ושתי דרכים'],offer:null,lr:-1,L:[0,0],target:target||10,winner:-1,seat:[null,null]})}
+function fix(S){S=clone(S);if(!S.ports)S.ports=shuffle([-1,-1,-1,-1,0,1,2,3,4]);if(!S.deck)S.deck=shuffle([...Array(14).fill(0),...Array(5).fill(1),2,2,3,3,4,4]);
+  S.P.forEach(p=>{p.res=p.res||[0,0,0,0,0];p.dev=p.dev||[0,0,0,0,0];p.nd=p.nd||[0,0,0,0,0];p.kn=p.kn||0});
+  if(S.la==null)S.la=-1;S.played=!!S.played;S.rb=S.rb||0;S.afterRob=S.afterRob||null;return S}
+const rate=(S,p,i)=>{let r=4;PORTPOS.forEach((q,k)=>{const e=E[q.e];if([e.a,e.b].some(v=>S.vb[v]&&S.vb[v][0]===p)){const t=S.ports[k];if(t===-1)r=Math.min(r,3);else if(t===i)r=2}});return r};
+const devCount=p=>p.dev.reduce((a,b)=>a+b,0)+p.nd.reduce((a,b)=>a+b,0);
+const tot=p=>p.res.reduce((a,b)=>a+b,0);
+const cnt=(S,p,k)=>k==='r'?Object.values(S.eb).filter(x=>x===p).length:Object.values(S.vb).filter(x=>x[0]===p&&x[1]===k).length;
+const vp=(S,p,hid)=>cnt(S,p,'s')+2*cnt(S,p,'c')+(S.lr===p?2:0)+(S.la===p?2:0)+(hid?S.P[p].dev[1]:0);
+function updLA(S,p){const k=S.P[p].kn;if(k>=3&&S.la!==p&&(S.la===-1||k>S.P[S.la].kn)){S.la=p;S.log.unshift(`${S.P[p].name} מחזיק בצבא הגדול (${k} אבירים)`)}}
+const resList=a=>a.map((c,i)=>c?`${c} ${RES[i]}`:'').filter(Boolean).join(', ')||'כלום';
+function canRoad(S,p,e,setup){if(S.eb[e]!=null)return false;const{a,b}=E[e];if(setup)return a===S.lastV||b===S.lastV;
+  return[a,b].some(v=>{const o=S.vb[v];if(o)return o[0]===p;return V[v].e.some(x=>x!==e&&S.eb[x]===p)})}
+function canSettle(S,p,v,setup){if(S.vb[v]||V[v].n.some(u=>S.vb[u]))return false;return setup||V[v].e.some(x=>S.eb[x]===p)}
+function longest(S,p){let best=0;const dfs=(v,used,len)=>{if(len>best)best=len;if(len>0&&S.vb[v]&&S.vb[v][0]!==p)return;
+  for(const e of V[v].e)if(S.eb[e]===p&&!used.has(e)){used.add(e);dfs(E[e].a===v?E[e].b:E[e].a,used,len+1);used.delete(e)}};
+  V.forEach((_,v)=>{if(V[v].e.some(e=>S.eb[e]===p))dfs(v,new Set(),0)});return best}
+function updLR(S,me){S.L=[longest(S,0),longest(S,1)];if(S.lr!==-1&&S.L[S.lr]<5)S.lr=-1;
+  for(const p of[me,1-me])if(S.L[p]>=5&&(S.lr===-1||(S.lr!==p&&S.L[p]>S.L[S.lr]))){S.lr=p;S.log.unshift(`${S.P[p].name} מחזיק בדרך הארוכה (${S.L[p]})`)}}
+function win(S,p){if(S.phase!=='over'&&vp(S,p,true)>=S.target){S.phase='over';S.winner=p;const h=S.P[p].dev[1];S.log.unshift(`🏆 ${S.P[p].name} ניצח עם ${vp(S,p,true)} נקודות!${h?` (כולל ${h} קלפי נקודת ניצחון)`:''}`)}}
+function act(S,me,a){
+  const P=S.P[me],nm=P.name;
+  if(a.t==='accept'||a.t==='decline'){if(!S.offer||S.offer.from===me)return'אין הצעה';
+    if(a.t==='decline'){S.log.unshift(`${nm} דחה את ההצעה`);S.offer=null;return''}
+    const o=S.offer,F=S.P[o.from];if(o.get.some((c,i)=>P.res[i]<c))return'אין לך מספיק קלפים';if(o.give.some((c,i)=>F.res[i]<c))return'להציע כבר אין מספיק';
+    o.give.forEach((c,i)=>{F.res[i]-=c;P.res[i]+=c});o.get.forEach((c,i)=>{P.res[i]-=c;F.res[i]+=c});S.log.unshift(`עסקה: ${F.name} נתן ${resList(o.give)} וקיבל ${resList(o.get)}`);S.offer=null;return''}
+  if(me!==S.turn)return'לא התור שלך';
+  if(a.t==='place'){
+    if(S.phase==='setup'){if(a.k!==S.sub)return'עכשיו מציבים '+(S.sub==='s'?'יישוב':'דרך');
+      if(a.k==='s'){if(!canSettle(S,me,a.id,true))return'אי אפשר כאן — צריך מרחק של שתי צלעות מיישוב אחר';S.vb[a.id]=[me,'s'];
+        if(S.su>=2){const g=[0,0,0,0,0];V[a.id].h.forEach(h=>{const r=TER[S.hx[h].t].r;if(r>=0){P.res[r]++;g[r]++}});S.log.unshift(`${nm} הציב יישוב וקיבל ${resList(g)}`)}else S.log.unshift(`${nm} הציב יישוב`);
+        S.lastV=a.id;S.sub='r';return''}
+      if(!canRoad(S,me,a.id,true))return'הדרך צריכה לצאת מהיישוב החדש';S.eb[a.id]=me;S.su++;S.sub='s';
+      if(S.su===4){S.phase='roll';S.turn=0;S.log.unshift('שלב ההצבה הסתיים — מתחילים!')}else S.turn=ORDER[S.su];return''}
+    if(S.phase!=='main')return'קודם מטילים קוביות';if(S.offer)return'יש הצעה פתוחה';
+    const free=a.k==='r'&&S.rb>0,c=free?[0,0,0,0,0]:COST[a.k];if(c.some((x,i)=>P.res[i]<x))return'אין מספיק משאבים';if(cnt(S,me,a.k)>=LIM[a.k]){if(free)S.rb=0;return'נגמרו החלקים מהסוג הזה'}
+    if(free)S.rb--;
+    if(a.k==='r'&&!canRoad(S,me,a.id))return'דרך חייבת להתחבר לדרך או ליישוב שלך';
+    if(a.k==='s'&&!canSettle(S,me,a.id))return'יישוב צריך דרך שלך ומרחק מיישובים אחרים';
+    if(a.k==='c'&&!(S.vb[a.id]&&S.vb[a.id][0]===me&&S.vb[a.id][1]==='s'))return'עיר בונים במקום יישוב שלך';
+    c.forEach((x,i)=>P.res[i]-=x);if(a.k==='r')S.eb[a.id]=me;else S.vb[a.id]=[me,a.k];
+    S.log.unshift(`${nm} בנה ${{r:'דרך',s:'יישוב',c:'עיר'}[a.k]}`);updLR(S,me);win(S,me);return''}
+  if(a.t==='roll'){if(S.phase!=='roll')return'כבר הטלת';const d=[1+rnd(6),1+rnd(6)],s=d[0]+d[1];S.dice=d;
+    if(s===7){S.P.forEach(p=>{const n=tot(p);if(n>7){let k=Math.floor(n/2);const lost=[0,0,0,0,0];while(k--){const pool=[];p.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});const i=pool[rnd(pool.length)];p.res[i]--;lost[i]++}S.log.unshift(`${p.name} איבד חצי מהקלפים: ${resList(lost)}`)}});
+      S.phase='robber';S.log.unshift(`${nm} הטיל 7 — מזיזים את השודד`);return''}
+    const g=[[0,0,0,0,0],[0,0,0,0,0]];S.hx.forEach((h,hi)=>{if(h.n!==s||hi===S.rob)return;const r=TER[h.t].r;HX[hi].v.forEach(v=>{const o=S.vb[v];if(o){const k=o[1]==='c'?2:1;S.P[o[0]].res[r]+=k;g[o[0]][r]+=k}})});
+    S.log.unshift(`${nm} הטיל ${s} · ${S.P[0].name}: ${resList(g[0])} · ${S.P[1].name}: ${resList(g[1])}`);S.phase='main';return''}
+  if(a.t==='robber'){if(S.phase!=='robber')return'';if(a.h===S.rob)return'בחרו משושה אחר';S.rob=a.h;const O=S.P[1-me];let msg='';
+    if(HX[a.h].v.some(v=>S.vb[v]&&S.vb[v][0]===1-me)&&tot(O)>0){const pool=[];O.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});const i=pool[rnd(pool.length)];O.res[i]--;P.res[i]++;msg=` וגנב ${RES[i]} מ${O.name}`}
+    S.log.unshift(`${nm} הזיז את השודד ל${TER[S.hx[a.h].t].n}${msg}`);S.phase=S.afterRob||'main';S.afterRob=null;return''}
+  if(a.t==='dev'){const c=a.c;if(S.offer)return'יש הצעה פתוחה';if(S.played)return'אפשר לשחק רק קלף פיתוח אחד בתור';if(c===1||!(P.dev[c]>0))return'אין לך קלף כזה שאפשר לשחק';
+    if(!(S.phase==='main'||(c===0&&S.phase==='roll')))return'את הקלף הזה משחקים אחרי הטלת הקוביות';const O=S.P[1-me];
+    if(c===3&&!(a.r>=0&&a.r<5&&a.s>=0&&a.s<5))return'בחרו 2 משאבים';if(c===4&&!(a.r>=0&&a.r<5))return'בחרו משאב';
+    P.dev[c]--;S.played=true;
+    if(c===0){P.kn++;S.afterRob=S.phase;S.phase='robber';S.log.unshift(`${nm} שיחק אביר`);updLA(S,me);win(S,me)}
+    else if(c===2){S.rb=Math.min(2,LIM.r-cnt(S,me,'r'));S.log.unshift(`${nm} שיחק בניית דרכים`)}
+    else if(c===3){P.res[a.r]++;P.res[a.s]++;S.log.unshift(`${nm} שיחק שנת שפע ולקח ${RES[a.r]} ו${RES[a.s]}`)}
+    else{const k=O.res[a.r];O.res[a.r]=0;P.res[a.r]+=k;S.log.unshift(`${nm} שיחק מונופול על ${RES[a.r]} ולקח ${k} קלפים`)}
+    return''}
+  if(S.phase!=='main')return'לא עכשיו';
+  if(a.t==='buy'){if(S.offer)return'יש הצעה פתוחה';if(!S.deck.length)return'נגמרו קלפי הפיתוח';if(COST.d.some((x,i)=>P.res[i]<x))return'אין מספיק משאבים';
+    COST.d.forEach((x,i)=>P.res[i]-=x);const c=S.deck.pop();if(c===1)P.dev[1]++;else P.nd[c]++;S.log.unshift(`${nm} קנה קלף פיתוח`);win(S,me);return''}
+  if(a.t==='bank'){const r=rate(S,me,a.g);if(P.res[a.g]<r||a.g===a.w)return`צריך ${r} קלפים מאותו סוג`;P.res[a.g]-=r;P.res[a.w]++;S.log.unshift(`${nm} החליף ${r} ${RES[a.g]} ב-1 ${RES[a.w]}`);return''}
+  if(a.t==='offer'){const ok=x=>Array.isArray(x)&&x.length===5&&x.every(n=>Number.isInteger(n)&&n>=0);if(!ok(a.give)||!ok(a.get)||!a.give.some(Boolean)||!a.get.some(Boolean))return'בחרו מה נותנים ומה מבקשים';
+    if(a.give.some((c,i)=>P.res[i]<c))return'אין לך את מה שאתה מציע';S.offer={from:me,give:a.give,get:a.get};S.log.unshift(`${nm} הציע עסקה`);return''}
+  if(a.t==='cancel'){S.offer=null;return''}
+  if(a.t==='end'){if(S.offer)return'יש הצעה פתוחה';P.nd.forEach((n,i)=>P.dev[i]+=n);P.nd=[0,0,0,0,0];S.played=false;S.rb=0;S.turn=1-me;S.phase='roll';S.log.unshift(`${nm} סיים את התור`);return''}
+  return'?'}
+
+// ---------- app state ----------
+let S=null,mode='local',me=0,code='',gdoc=null,unsub=null,rev=0,busy=false,build=null,db=null,loadTimer=null,lan=false;
+// local-network store: the host phone's app serves this page and keeps the game documents
+const lanSnap=j=>({exists:j!=null,data:()=>j,metadata:{fromCache:false,hasPendingWrites:false}});
+const lanDb={doc(path){const u='/api/doc?p='+encodeURIComponent(path);return{
+  async get(){const r=await fetch(u,{cache:'no-store'});return lanSnap(await r.json())},
+  async set(d){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(d)});if(!r.ok)throw new Error('save')},
+  onSnapshot(next,err){let stop=false,last=null,fails=0;const tick=async()=>{if(stop)return;
+    try{const r=await fetch(u,{cache:'no-store'});const t=await r.text();fails=0;if(t!==last){last=t;next(lanSnap(JSON.parse(t)))}}catch(e){if(++fails===8)toast('אין קשר למכשיר המארח — בדקו שאתם על אותה רשת')}
+    setTimeout(tick,stop?0:700)};tick();return()=>{stop=true}}}}};
+let token=store.get('isle-token');if(!token){token=Math.random().toString(36).slice(2,12);store.set('isle-token',token)}
+const actor=a=>mode==='local'?((a.t==='accept'||a.t==='decline')?1-S.offer.from:S.turn):me;
+const myTurn=()=>S&&(mode==='local'||me===S.turn)&&!['wait','over'].includes(S.phase);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+async function doAct(a){if(!S||busy)return;const S2=clone(S),err=act(S2,actor(a),a);if(err){toast(err);return}
+  const hadRb=S.rb>0;S2.log=S2.log.slice(0,40);S=S2;if(a.t==='place'&&S.phase==='main'&&build!=='r')build=null;if(a.t==='place'&&hadRb&&!S.rb)build=null;if(['end','roll'].includes(a.t))build=null;if(a.t==='dev'&&a.c===2)build='r';if(build){const Q=S.P[S.turn];if(S.phase!=='main'||(!(build==='r'&&S.rb>0)&&!COST[build].every((x,i)=>Q.res[i]>=x)))build=null}render();
+  if(mode==='local'){store.set('isle-local',S);return}
+  busy=true;try{rev++;await gdoc.set({s:S,rev})}catch(e){toast('השמירה נכשלה — בדקו חיבור')}busy=false}
+
+// ---------- board ----------
+const svg=$('board');
+function render(){if(!S){svg.innerHTML='';return}
+  const turnMine=myTurn();let tgt=null;
+  if(turnMine&&S.phase==='setup')tgt=S.sub;else if(turnMine&&S.phase==='robber')tgt='h';else if(turnMine&&S.phase==='main'&&!S.offer)tgt=build;
+  const p=S.turn;let h='';
+  h+=`<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-opacity=".35"/></filter></defs>`;
+  h+=`<polygon points="${[0,1,2,3,4,5].map(k=>{const a=Math.PI/180*(60*k);return`${250*Math.cos(a)},${250*Math.sin(a)}`}).join(' ')}" fill="#e9d7a6" stroke="#cdb67b" stroke-width="6" opacity=".9"/>`;
+  S.hx.forEach((x,i)=>{const H=HX[i],T=TER[x.t],pts=H.v.map(v=>`${V[v].x},${V[v].y}`).join(' ');
+    h+=`<polygon points="${pts}" fill="${T.c}" stroke="#f6edd3" stroke-width="3"/>`;
+    h+=`<polygon points="${H.v.map(v=>`${H.x+(V[v].x-H.x)*.62},${H.y+(V[v].y-H.y)*.62}`).join(' ')}" fill="${T.d}" opacity=".35"/>`;
+    if(x.n){const red=x.n===6||x.n===8,pips=6-Math.abs(7-x.n);
+      h+=`<circle cx="${H.x}" cy="${H.y}" r="15" fill="#fbf5e6" filter="url(#sh)"/><text x="${H.x}" y="${H.y+3}" text-anchor="middle" font-family="Heebo" font-weight="800" font-size="${red?17:15}" fill="${red?'#c0392b':'#2a2a2a'}">${x.n}</text>`;
+      for(let k=0;k<pips;k++)h+=`<circle cx="${H.x+(k-(pips-1)/2)*3.2}" cy="${H.y+9}" r="1.1" fill="${red?'#c0392b':'#2a2a2a'}"/>`}
+    else h+=`<text x="${H.x}" y="${H.y+5}" text-anchor="middle" font-family="Heebo" font-size="12" fill="#7a6a42">מדבר</text>`;
+    if(i===S.rob)h+=`<g transform="translate(${H.x+20},${H.y-6})" filter="url(#sh)"><ellipse cx="0" cy="14" rx="9" ry="4" fill="#1d1d1b"/><path d="M-7 13 Q-8 0 0 -2 Q8 0 7 13Z" fill="#2b2b2b"/><circle cx="0" cy="-6" r="6" fill="#2b2b2b"/></g>`;
+    if(tgt==='h'&&i!==S.rob)h+=`<polygon class="hot pulse" data-h="${i}" points="${pts}" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>`});
+  PORTPOS.forEach((q,k)=>{const t=S.ports[k],e=E[q.e],A=V[e.a],B=V[e.b],col=t<0?'#fbf5e6':RCOL[t];
+    h+=`<line x1="${q.x}" y1="${q.y}" x2="${A.x}" y2="${A.y}" stroke="#8a6a3a" stroke-width="3"/><line x1="${q.x}" y1="${q.y}" x2="${B.x}" y2="${B.y}" stroke="#8a6a3a" stroke-width="3"/>`;
+    h+=`<circle cx="${q.x}" cy="${q.y}" r="17" fill="${col}" stroke="#5c4424" stroke-width="2" filter="url(#sh)"/><text x="${q.x}" y="${q.y+(t<0?4:0)}" text-anchor="middle" font-family="Heebo" font-weight="800" font-size="11" fill="#1d1d1b">${t<0?'3:1':'2:1'}</text>${t<0?'':`<text x="${q.x}" y="${q.y+10}" text-anchor="middle" font-family="Heebo" font-weight="600" font-size="8" fill="#1d1d1b">${RES[t]}</text>`}`});
+  E.forEach((e,i)=>{const o=S.eb[i],A=V[e.a],B=V[e.b],x1=A.x+(B.x-A.x)*.16,y1=A.y+(B.y-A.y)*.16,x2=A.x+(B.x-A.x)*.84,y2=A.y+(B.y-A.y)*.84;
+    if(o!=null)h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1b" stroke-width="9" stroke-linecap="round" opacity=".35"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${PC[o]}" stroke-width="6.5" stroke-linecap="round"/>`;
+    else if(tgt==='r'&&canRoad(S,p,i,S.phase==='setup'))h+=`<g class="hot" data-e="${i}"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="transparent" stroke-width="22"/><line class="pulse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 6"/></g>`});
+  V.forEach((v,i)=>{const o=S.vb[i],x=v.x,y=v.y;
+    if(o){const c=PC[o[0]];h+=o[1]==='s'?`<path filter="url(#sh)" d="M${x-8} ${y+7}V${y-2}L${x} ${y-10}L${x+8} ${y-2}V${y+7}Z" fill="${c}" stroke="#fff" stroke-width="2"/>`
+      :`<path filter="url(#sh)" d="M${x-12} ${y+9}V${y-3}L${x-6} ${y-10}L${x} ${y-3}V${y-6}H${x+12}V${y+9}Z" fill="${c}" stroke="#fff" stroke-width="2"/>`;
+      if(tgt==='c'&&o[0]===p&&o[1]==='s')h+=`<g class="hot" data-v="${i}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle class="pulse" cx="${x}" cy="${y}" r="14" fill="none" stroke="#fff" stroke-width="3"/></g>`}
+    else if(tgt==='s'&&canSettle(S,p,i,S.phase==='setup'))h+=`<g class="hot" data-v="${i}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle class="pulse" cx="${x}" cy="${y}" r="7" fill="#fff" stroke="${PC[p]}" stroke-width="3"/></g>`});
+  svg.innerHTML=h;renderSide()}
+svg.addEventListener('click',e=>{const g=e.target.closest('.hot');if(!g)return;
+  if(g.dataset.h)doAct({t:'robber',h:+g.dataset.h});else if(g.dataset.e)doAct({t:'place',k:'r',id:+g.dataset.e});else if(g.dataset.v){const v=+g.dataset.v;doAct({t:'place',k:S.vb[v]?'c':(S.phase==='setup'?'s':build),id:v})}});
+
+// ---------- side panel ----------
+const costHtml=c=>c.map((n,i)=>n?Array(n).fill(`<i class="dot" style="background:${RCOL[i]}"></i>`).join(''):'').join('');
+function renderSide(){
+  const p=S.turn,P=S.P[p],mine=myTurn();
+  $('tChip').style.background=S.phase==='over'?PC[S.winner]:PC[p];
+  $('tName').textContent=S.phase==='wait'?'ממתינים לחבר':S.phase==='over'?`${S.P[S.winner].name} ניצח!`:(mode==='online'&&mine?'התור שלך':`התור של ${P.name}`);
+  const hints={wait:`שלחו לחבר את הקוד ${code} — הוא נכנס דרך "משחק חדש" ← "הצטרפות"`,setup:S.sub==='s'?'הציבו יישוב התחלתי על אחת הנקודות המהבהבות':'הציבו דרך שיוצאת מהיישוב החדש',roll:'הטילו את הקוביות',robber:'בחרו משושה להעביר אליו את השודד',main:'בנו, סחרו או סיימו את התור',over:'אפשר להתחיל משחק חדש מהכפתור למעלה'};
+  if(S.rb>0)hints.main=`הציבו עוד ${S.rb} ${S.rb===1?'דרך':'דרכים'} בחינם (בניית דרכים)`;if(S.afterRob==='roll'&&S.phase==='robber')hints.robber='אביר: בחרו משושה לשודד, ואז הטילו קוביות';
+  $('hint').textContent=(mode==='online'&&!mine&&!['wait','over'].includes(S.phase))?`ממתינים ל${P.name}…`:hints[S.phase];
+  $('dice').innerHTML=S.dice?`${S.dice.map(d=>`<span class="die">${d}</span>`).join('')}<span class="sum">= ${S.dice[0]+S.dice[1]}</span>`:'<span class="hint">עוד לא הוטלו קוביות</span>';
+  const can=k=>mine&&S.phase==='main'&&!S.offer&&((k==='r'&&S.rb>0)||COST[k].every((x,i)=>P.res[i]>=x))&&cnt(S,p,k)<LIM[k];
+  const canBuy=mine&&S.phase==='main'&&!S.offer&&S.deck.length>0&&COST.d.every((x,i)=>P.res[i]>=x),canBank=mine&&S.phase==='main'&&!S.offer&&P.res.some((c,i)=>c>=rate(S,p,i));
+  $('acts').innerHTML=`<button class="a main" data-a="roll" ${mine&&S.phase==='roll'?'':'disabled'}>הטל קוביות<small>2 קוביות</small></button>
+   <button class="a" data-b="r" aria-pressed="${build==='r'}" ${can('r')?'':'disabled'}>דרך<small>${costHtml(COST.r)}</small></button>
+   <button class="a" data-b="s" aria-pressed="${build==='s'}" ${can('s')?'':'disabled'}>יישוב<small>${costHtml(COST.s)}</small></button>
+   <button class="a" data-b="c" aria-pressed="${build==='c'}" ${can('c')?'':'disabled'}>עיר<small>${costHtml(COST.c)}</small></button>
+   <button class="a" data-a="buy" ${canBuy?'':'disabled'}>קלף פיתוח<small>${costHtml(COST.d)}</small></button>
+   <button class="a" data-a="bank" ${canBank?'':'disabled'}>בנק ונמלים<small>${[0,1,2,3,4].some(i=>rate(S,p,i)<4)?'יש לך נמל':'4 ← 1'}</small></button>
+   <button class="a" data-a="trade" ${mine&&S.phase==='main'&&!S.offer&&tot(P)>0?'':'disabled'}>הצעה ליריב<small>החלפה</small></button>
+   <button class="a main" data-a="end" style="grid-column:1/-1" ${mine&&S.phase==='main'&&!S.offer?'':'disabled'}>סיים תור</button>`;
+  const hi=mode==='online'?me:p,H=S.P[hi];$('handT').textContent=mode==='online'?'הקלפים שלך':`הקלפים של ${H.name}`;
+  const canPlay=c=>hi===p&&mine&&!S.played&&!S.offer&&c!==1&&H.dev[c]>0&&(S.phase==='main'||(c===0&&S.phase==='roll'));
+  $('hand').innerHTML=H.res.map((c,i)=>`<div class="rc" style="background:${RCOL[i]}"><b>${c}</b><span>${RES[i]}</span></div>`).join('')+
+    (devCount(H)?`<div class="devs">${DEV.map((d,c)=>H.dev[c]+H.nd[c]?`<div class="dv"><div><b>${d.n}${H.dev[c]+H.nd[c]>1?' ×'+(H.dev[c]+H.nd[c]):''}</b>${H.nd[c]?' <em>(חדש — מהתור הבא)</em>':''}<br><span>${d.d}</span></div>${c===1?'':`<button class="b" data-play="${c}" ${canPlay(c)?'':'disabled'}>שחק</button>`}</div>`:'').join('')}</div>`:'');
+  $('players').innerHTML=S.P.map((q,i)=>{const own=mode==='local'?i===S.turn:i===me;return`<div class="pl"><span class="chip" style="background:${PC[i]}"></span><div class="nm">${esc(q.name)}${mode==='online'&&i===me?' (אתה)':''}<div class="meta">${tot(q)} קלפים · ${devCount(q)} קלפי פיתוח · דרך ${S.L[i]} · ${q.kn} אבירים${S.lr===i?' · הדרך הארוכה':''}${S.la===i?' · הצבא הגדול':''}</div></div><span class="vp" dir="ltr">${vp(S,i,own)} / ${S.target}</span></div>`}).join('')+`<p class="note" style="margin:6px 0 0">בחפיסה: ${S.deck.length} קלפי פיתוח</p>`;
+  const O=S.offer,ob=$('offer');ob.hidden=!O;
+  if(O){const resp=mode==='local'||me===1-O.from,fromMe=mode==='online'&&me===O.from;
+    ob.innerHTML=`<h3 style="font-size:20px">${esc(S.P[O.from].name)} מציע עסקה</h3><p>נותן: <b>${resList(O.give)}</b><br>מבקש: <b>${resList(O.get)}</b></p>
+    <div class="btns">${resp&&!fromMe?`<button class="b" data-a="accept">${mode==='local'?esc(S.P[1-O.from].name)+' מסכים':'מסכים'}</button><button class="b alt" data-a="decline">דחייה</button>`:''}${(mode==='local'||fromMe)?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
+  $('log').innerHTML=S.log.map(l=>`<li>${esc(l)}</li>`).join('');
+  $('codeTag').hidden=mode!=='online';$('codeTag').textContent='קוד: '+code;
+  if(S.phase==='over'&&!render.shown){render.shown=true;setTimeout(()=>{openDlg(`<h2>${esc(S.P[S.winner].name)} ניצח!</h2><p>${S.P.map((q,i)=>`${esc(q.name)}: ${vp(S,i)} נקודות`).join(' · ')}</p><div class="row2"><button class="b" id="again">משחק חדש</button><button class="b alt" id="x">לסגור</button></div>`);$('again').onclick=menu;$('x').onclick=closeDlg},700)}
+  if(S.phase!=='over')render.shown=false}
+document.querySelector('.side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.b){build=build===b.dataset.b?null:b.dataset.b;render();return}
+  if(b.dataset.play){const c=+b.dataset.play;if(c===3||c===4)pickDlg(c);else doAct({t:'dev',c});return}
+  const a=b.dataset.a;if(!a)return;if(a==='bank')bankDlg();else if(a==='trade')tradeDlg();else doAct({t:a})});
+
+// ---------- dialogs ----------
+function openDlg(h){$('dlg').innerHTML=h;$('ov').classList.add('on');const f=$('dlg').querySelector('input,button');f&&f.focus()}
+function closeDlg(){$('ov').classList.remove('on')}
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov'&&S)closeDlg()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S)closeDlg()});
+function bankDlg(){const p=S.turn,P=S.P[p];let g=-1,w=-1;const rt=[0,1,2,3,4].map(i=>rate(S,p,i));
+  const draw=()=>{openDlg(`<h2>בנק ונמלים</h2><p>בלי נמל: 4 קלפים מאותו סוג תמורת 1. נמל 3:1 — כל סוג ב-3. נמל 2:1 — הסוג שלו ב-2. הנמלים נקבעים לפי יישובים וערים שלכם על החוף.</p><label>נותנים</label><div class="pick" id="pg">${RES.map((r,i)=>`<button data-i="${i}" style="background:${RCOL[i]}" aria-pressed="${g===i}" ${P.res[i]<rt[i]?'disabled':''}>${r}<br>${rt[i]} מתוך ${P.res[i]}</button>`).join('')}</div>
+   <label>מקבלים 1</label><div class="pick" id="pw">${RES.map((r,i)=>`<button data-i="${i}" style="background:${RCOL[i]}" aria-pressed="${w===i}" ${i===g?'disabled':''}>${r}</button>`).join('')}</div>
+   <div class="row2"><button class="b" id="ok" ${g<0||w<0?'disabled':''}>החלף</button><button class="b alt" id="x">ביטול</button></div>`);
+   $('pg').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){g=+b.dataset.i;if(w===g)w=-1;draw()}};$('pw').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){w=+b.dataset.i;draw()}};
+   $('ok').onclick=()=>{closeDlg();doAct({t:'bank',g,w})};$('x').onclick=closeDlg};draw()}
+function pickDlg(c){const two=c===3;let sel=[];
+  const draw=()=>{openDlg(`<h2>${DEV[c].n}</h2><p>${two?'בחרו 2 משאבים (אפשר את אותו סוג פעמיים).':'בחרו משאב — היריב ייתן לכם את כל הקלפים שלו מהסוג הזה.'}</p>
+   <div class="pick" id="pk">${RES.map((r,i)=>`<button data-i="${i}" style="background:${RCOL[i]}" aria-pressed="${sel.includes(i)}">${r}${sel.filter(x=>x===i).length>1?' ×2':''}</button>`).join('')}</div>
+   ${two?`<p class="note">נבחרו: ${sel.map(i=>RES[i]).join(' + ')||'—'}</p>`:''}
+   <div class="row2"><button class="b" id="ok" ${sel.length===(two?2:1)?'':'disabled'}>שחק את הקלף</button><button class="b alt" id="clr">${two?'נקה':'ביטול'}</button></div>`);
+   $('pk').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(two){if(sel.length<2)sel.push(i)}else sel=[i];draw()};
+   $('clr').onclick=()=>{if(two&&sel.length){sel=[];draw()}else closeDlg()};
+   $('ok').onclick=()=>{closeDlg();doAct(two?{t:'dev',c,r:sel[0],s:sel[1]}:{t:'dev',c,r:sel[0]})}};draw()}
+function tradeDlg(){const P=S.P[S.turn],give=[0,0,0,0,0],get=[0,0,0,0,0];
+  const draw=()=>{openDlg(`<h2>הצעה ל${esc(S.P[1-S.turn].name)}</h2><p class="note">היריב יראה את ההצעה ויוכל להסכים או לדחות.</p>
+   <div class="tr"><span></span><span class="h">אני נותן</span><span class="h">אני מבקש</span></div>
+   ${RES.map((r,i)=>`<div class="tr"><span class="rc" style="background:${RCOL[i]};padding:6px"><span>${r} (${P.res[i]})</span></span>
+   <div class="st"><button data-s="g${i}-" aria-label="פחות">−</button><b>${give[i]}</b><button data-s="g${i}+" aria-label="עוד">+</button></div>
+   <div class="st"><button data-s="w${i}-" aria-label="פחות">−</button><b>${get[i]}</b><button data-s="w${i}+" aria-label="עוד">+</button></div></div>`).join('')}
+   <div class="row2"><button class="b" id="ok">שלח הצעה</button><button class="b alt" id="x">ביטול</button></div>`);
+   $('dlg').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const[s,k,d]=[b.dataset.s[0],+b.dataset.s[1],b.dataset.s[2]],arr=s==='g'?give:get;
+     if(d==='+'){if(s==='g'&&arr[k]>=P.res[k])return;if(arr[k]<9)arr[k]++}else if(arr[k]>0)arr[k]--;const o=s==='g'?get:give;if(o[k]&&arr[k])o[k]=0;draw();$('dlg').querySelector(`[data-s="${b.dataset.s}"]`)?.focus()});
+   $('ok').onclick=()=>{closeDlg();doAct({t:'offer',give:[...give],get:[...get]})};$('x').onclick=closeDlg};draw()}
+
+function menu(){let tab=(mode==='online'||lan)?'on':'loc';const saved=store.get('isle-local');
+  const draw=()=>{openDlg(`<h2>אי הסוחרים</h2><p>משחק מסחר והתיישבות לשניים. אוספים משאבים מהאי, בונים דרכים, יישובים וערים, סוחרים בנמלים ומשחקים קלפי פיתוח — ראשון ל-10 נקודות מנצח.</p>
+   <div class="seg"><button id="sl" aria-pressed="${tab==='loc'}">על מכשיר אחד</button><button id="so" aria-pressed="${tab==='on'}">${lan?'שני מכשירים':'אונליין עם חבר'}</button></div>
+   ${tab==='loc'?`<label for="n0">שחקן אדום</label><input id="n0" value="שחקן 1" maxlength="16"><label for="n1">שחקן כחול</label><input id="n1" value="שחקן 2" maxlength="16">
+     <label for="tg">נקודות לניצחון</label><select id="tg"><option value="10">10 (משחק מלא)</option><option value="8">8 (משחק קצר)</option></select>
+     <div class="row2"><button class="b" id="go">התחל משחק</button>${saved&&saved.phase!=='over'?'<button class="b alt" id="cont">המשך משחק שמור</button>':''}</div>
+     <p class="note">מעבירים את הטלפון ביניכם בכל תור.</p>`
+   :`<label for="nm">השם שלך</label><input id="nm" maxlength="16" value="${esc(store.get('isle-name')||'')}" placeholder="למשל עומר">
+     <div class="row2"><button class="b" id="mk" ${db?'':'disabled'}>צור משחק חדש</button></div>
+     <label for="cd">או הצטרפות עם קוד</label><input id="cd" class="cd" maxlength="4" placeholder="ABCD"><div class="row2"><button class="b" id="jn" ${db?'':'disabled'}>הצטרף</button></div>
+     <p class="err" id="er"></p><p class="note">${lan?'המכשיר המארח (האנדרואיד) יוצר את המשחק, והמכשיר השני מצטרף עם הקוד. שניהם צריכים להיות מחוברים לרשת ה-Wi‑Fi של המארח.':db?'שני השחקנים צריכים לפתוח את הדף הזה כשהם מחוברים לחשבון Claude, והחבר צריך הרשאת עריכה לדף.':'משחק אונליין זמין רק כשהדף פתוח בחשבון Claude עם הרשאה לשמור נתונים. אפשר בינתיים לשחק על מכשיר אחד.'}</p>`}
+   ${S?'<div class="row2"><button class="b alt" id="x">חזרה למשחק</button></div>':''}`);
+   $('sl').onclick=()=>{tab='loc';draw()};$('so').onclick=()=>{tab='on';draw()};if($('x'))$('x').onclick=closeDlg;
+   if(tab==='loc'){$('go').onclick=()=>{stopOnline();mode='local';S=newGame($('n0').value.trim()||'שחקן 1',$('n1').value.trim()||'שחקן 2',false,+$('tg').value);build=null;store.set('isle-local',S);closeDlg();render()};
+     if($('cont'))$('cont').onclick=()=>{stopOnline();mode='local';S=fix(saved);build=null;closeDlg();render()}}
+   else{const nm=()=>{const v=$('nm').value.trim();if(!v){$('er').textContent='כתבו שם';return null}store.set('isle-name',v);return v};
+     $('mk').onclick=async()=>{const n=nm();if(!n)return;const c=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');const G=newGame(n,'ממתין…',true,10);G.seat=[token,null];
+       try{$('mk').disabled=true;await db.doc('games/'+c).set({s:G,rev:1});closeDlg();goOnline(c,0)}catch(e){$('er').textContent='לא הצלחנו ליצור משחק. ייתכן שאין הרשאת כתיבה לדף.';$('mk').disabled=false}};
+     $('jn').onclick=async()=>{const n=nm();if(!n)return;const c=$('cd').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){$('er').textContent='הקוד הוא 4 אותיות';return}
+       try{$('jn').disabled=true;const snap=await db.doc('games/'+c).get();if(!snap.exists){$('er').textContent='לא נמצא משחק עם הקוד הזה';$('jn').disabled=false;return}
+         const d=snap.data(),G=fix(d.s);let seat=G.seat.indexOf(token);
+         if(seat<0){if(G.seat[1]){$('er').textContent='המשחק כבר מלא';$('jn').disabled=false;return}seat=1;G.seat[1]=token;G.P[1].name=n;G.phase='setup';G.log.unshift(`${n} הצטרף — ${G.P[0].name} מתחיל`);await db.doc('games/'+c).set({s:G,rev:(d.rev||0)+1})}
+         closeDlg();goOnline(c,seat)}catch(e){$('er').textContent='ההצטרפות נכשלה. ייתכן שאין לך הרשאת עריכה לדף.';$('jn').disabled=false}}}};
+  draw()}
+function stopOnline(){if(unsub){unsub();unsub=null}clearTimeout(loadTimer)}
+function goOnline(c,seat){stopOnline();mode='online';code=c;me=seat;build=null;gdoc=db.doc('games/'+c);store.set('isle-online',{c,seat});
+  loadTimer=setTimeout(()=>toast('אין חיבור לשרת כרגע — הנתונים עלולים להיות לא עדכניים'),10000);
+  unsub=gdoc.onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(loadTimer);if(!snap.exists)return;const d=snap.data();if(busy&&d.rev<rev)return;rev=d.rev||0;S=fix(d.s);render()},
+    err=>{clearTimeout(loadTimer);toast('החיבור למשחק נותק')})}
+$('menuBtn').onclick=menu;
+
+// ---------- boot ----------
+const saved=store.get('isle-local');
+if(saved&&saved.phase!=='over'){S=fix(saved);render()}else{S=newGame('שחקן 1','שחקן 2',false,10);render();menu()}
+(async()=>{if(/^https?:$/.test(location.protocol)){try{const r=await fetch('/api/ping',{cache:'no-store'});if(r.ok&&(await r.text()).trim()==='isle-ok'){lan=true;db=lanDb}}catch(e){}}
+  if(!db){try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}}
+  const o=store.get('isle-online');if(db&&o&&/^[A-Z]{4}$/.test(o.c)){try{const s=await db.doc('games/'+o.c).get();if(s.exists&&s.data().s.phase!=='over'&&s.data().s.seat.indexOf(token)===o.seat){closeDlg();goOnline(o.c,o.seat);toast('חזרתם למשחק '+o.c)}}catch(e){}}
+  if(lan&&mode!=='online')menu();else if($('ov').classList.contains('on')&&$('so'))menu()})();
+}
+</script>
+</body>
+</html>
