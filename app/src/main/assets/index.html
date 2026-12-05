@@ -111,6 +111,15 @@ h1,h2,h3{font-family:"Secular One",Heebo,sans-serif;font-weight:400;line-height:
 .pick button{border:3px solid transparent;border-radius:10px;min-height:52px;color:#1d1d1b;font-weight:600}
 .pick button[aria-pressed=true]{border-color:var(--ink)}
 .pick button:disabled{opacity:.35}
+.prow{display:flex;gap:6px;align-items:center;margin:6px 0}
+.prow input{flex:1}
+.prow .tg{min-width:76px;min-height:46px;border:0;border-radius:10px;background:var(--line);color:var(--ink);font-weight:600}
+.prow .tg[aria-pressed=true]{background:#1d1d1b;color:#fff}
+.prow .rm{width:40px;min-height:46px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:18px}
+.chk{display:flex!important;gap:10px;align-items:flex-start;font-weight:600}
+.chk input{width:22px!important;min-height:22px!important;height:22px;flex:none;margin-top:2px}
+.pl.now{background:rgba(242,179,61,.2);border-radius:10px;margin-inline:-8px;padding-inline:8px}
+.tag{font-style:normal;font-size:12px;background:var(--line);border-radius:6px;padding:1px 6px;color:var(--mut)}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#fff;color:#111;font-weight:700;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .toast.on{opacity:1}
 </style>
@@ -121,8 +130,8 @@ h1,h2,h3{font-family:"Secular One",Heebo,sans-serif;font-weight:400;line-height:
 {
 const RES=['עץ','חימר','צמר','חיטה','אבן'],RCOL=['#4f9a4a','#d9774a','#b5dd7a','#f0cf6a','#aab4bf'];
 const TER=[{n:'יער',r:0,c:'#3d8a45',d:'#2c6a33'},{n:'מחצבת חימר',r:1,c:'#c8643b',d:'#9e4a2a'},{n:'מרעה',r:2,c:'#9ccc65',d:'#76a744'},{n:'שדות',r:3,c:'#e8c24f',d:'#c19c2f'},{n:'הרים',r:4,c:'#8d99a6',d:'#69747f'},{n:'מדבר',r:-1,c:'#e6d3a3',d:'#c7b27f'}];
-const DEV=[{n:'אביר',d:'מזיזים את השודד וגונבים קלף. מי שמשחק 3 אבירים ומעלה זוכה בצבא הגדול ובעוד 2 נקודות'},{n:'נקודת ניצחון',d:'נקודה סודית — נחשפת כשמנצחים'},{n:'בניית דרכים',d:'בונים 2 דרכים בחינם'},{n:'שנת שפע',d:'לוקחים 2 משאבים לבחירה מהבנק'},{n:'מונופול',d:'בוחרים משאב, והיריב נותן לכם את כל הקלפים שלו מהסוג הזה'}];
-const COST={r:[1,1,0,0,0],s:[1,1,1,1,0],c:[0,0,0,2,3],d:[0,0,1,1,1]},LIM={r:15,s:5,c:4},PC=['#d64541','#2453b3'],PN=['אדום','כחול'],ORDER=[0,1,1,0];
+const DEV=[{n:'אביר',d:'מזיזים את השודד וגונבים קלף. מי שמשחק 3 אבירים ומעלה זוכה בצבא הגדול ובעוד 2 נקודות'},{n:'נקודת ניצחון',d:'נקודה סודית — נחשפת כשמנצחים'},{n:'בניית דרכים',d:'בונים 2 דרכים בחינם'},{n:'שנת שפע',d:'לוקחים 2 משאבים לבחירה מהבנק'},{n:'מונופול',d:'בוחרים משאב, וכל שאר השחקנים נותנים לכם את כל הקלפים שלהם מהסוג הזה'}];
+const COST={r:[1,1,0,0,0],s:[1,1,1,1,0],c:[0,0,0,2,3],d:[0,0,1,1,1]},LIM={r:15,s:5,c:4},PC=['#d64541','#2453b3','#e8892b','#f4f1e8'],PS=['#fff','#fff','#fff','#333'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -143,20 +152,29 @@ const COAST=E.map((e,i)=>({i,h:HX.findIndex(h=>h.v.includes(e.a)&&h.v.includes(e
 const PORTPOS=[0,3,6,10,13,16,20,23,26].map(k=>{const c=COAST[k],H=HX[c.h],dx=c.mx-H.x,dy=c.my-H.y,l=Math.hypot(dx,dy);return{e:c.i,x:c.mx+dx/l*24,y:c.my+dy/l*24}});
 
 // ---------- rules ----------
-function newGame(n0,n1,online,target){
+const N=S=>S.P.length;
+const setupOrder=n=>[...Array(n).keys(),...[...Array(n).keys()].reverse()];
+function newGame(players,online,target,friendly){
   const t=shuffle([0,0,0,0,1,1,1,2,2,2,2,3,3,3,3,4,4,4,5]);let nums;
   for(let tries=0;tries<500;tries++){const pool=shuffle([2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12]);let k=0;nums=t.map(x=>x===5?0:pool[k++]);
     if(!HX.some((h,i)=>(nums[i]===6||nums[i]===8)&&h.nb.some(j=>nums[j]===6||nums[j]===8)))break}
-  return fix({hx:t.map((x,i)=>({t:x,n:nums[i]})),rob:t.indexOf(5),vb:{},eb:{},P:[{name:n0},{name:n1}],
-    turn:0,phase:online?'wait':'setup',su:0,sub:'s',lastV:-1,dice:null,log:['המשחק התחיל — כל שחקן מציב שני יישובים ושתי דרכים'],offer:null,lr:-1,L:[0,0],target:target||10,winner:-1,seat:[null,null]})}
+  return fix({hx:t.map((x,i)=>({t:x,n:nums[i]})),rob:t.indexOf(5),vb:{},eb:{},P:players.map(p=>({name:p.name,bot:!!p.bot})),
+    turn:0,phase:online?'wait':'setup',su:0,sub:'s',lastV:-1,dice:null,log:['המשחק התחיל — כל שחקן מציב שני יישובים ושתי דרכים'],offer:null,lr:-1,
+    target:target||10,winner:-1,seat:players.map(p=>p.bot?'bot':null),fr:friendly!==false})}
 function fix(S){S=clone(S);if(!S.ports)S.ports=shuffle([-1,-1,-1,-1,0,1,2,3,4]);if(!S.deck)S.deck=shuffle([...Array(14).fill(0),...Array(5).fill(1),2,2,3,3,4,4]);
-  S.P.forEach(p=>{p.res=p.res||[0,0,0,0,0];p.dev=p.dev||[0,0,0,0,0];p.nd=p.nd||[0,0,0,0,0];p.kn=p.kn||0});
-  if(S.la==null)S.la=-1;S.played=!!S.played;S.rb=S.rb||0;S.afterRob=S.afterRob||null;return S}
+  S.P.forEach(p=>{p.res=p.res||[0,0,0,0,0];p.dev=p.dev||[0,0,0,0,0];p.nd=p.nd||[0,0,0,0,0];p.kn=p.kn||0;p.bot=!!p.bot});
+  if(!S.seat||S.seat.length!==S.P.length)S.seat=S.P.map((p,i)=>(S.seat&&S.seat[i])||(p.bot?'bot':null));
+  if(!Array.isArray(S.L)||S.L.length!==S.P.length)S.L=S.P.map(()=>0);
+  if(S.offer&&!Array.isArray(S.offer.dec))S.offer.dec=[];
+  if(S.la==null)S.la=-1;S.played=!!S.played;S.rb=S.rb||0;S.afterRob=S.afterRob||null;S.tc=S.tc||0;S.fr=!!S.fr;return S}
 const rate=(S,p,i)=>{let r=4;PORTPOS.forEach((q,k)=>{const e=E[q.e];if([e.a,e.b].some(v=>S.vb[v]&&S.vb[v][0]===p)){const t=S.ports[k];if(t===-1)r=Math.min(r,3);else if(t===i)r=2}});return r};
 const devCount=p=>p.dev.reduce((a,b)=>a+b,0)+p.nd.reduce((a,b)=>a+b,0);
 const tot=p=>p.res.reduce((a,b)=>a+b,0);
 const cnt=(S,p,k)=>k==='r'?Object.values(S.eb).filter(x=>x===p).length:Object.values(S.vb).filter(x=>x[0]===p&&x[1]===k).length;
 const vp=(S,p,hid)=>cnt(S,p,'s')+2*cnt(S,p,'c')+(S.lr===p?2:0)+(S.la===p?2:0)+(hid?S.P[p].dev[1]:0);
+const awake=S=>!S.fr||S.P.every((_,i)=>vp(S,i)>=3);
+const others=(S,p)=>S.P.map((_,i)=>i).filter(i=>i!==p);
+const victims=(S,p,h)=>others(S,p).filter(o=>HX[h].v.some(v=>S.vb[v]&&S.vb[v][0]===o)&&tot(S.P[o])>0);
 function updLA(S,p){const k=S.P[p].kn;if(k>=3&&S.la!==p&&(S.la===-1||k>S.P[S.la].kn)){S.la=p;S.log.unshift(`${S.P[p].name} מחזיק בצבא הגדול (${k} אבירים)`)}}
 const resList=a=>a.map((c,i)=>c?`${c} ${RES[i]}`:'').filter(Boolean).join(', ')||'כלום';
 function canRoad(S,p,e,setup){if(S.eb[e]!=null)return false;const{a,b}=E[e];if(setup)return a===S.lastV||b===S.lastV;
@@ -165,76 +183,140 @@ function canSettle(S,p,v,setup){if(S.vb[v]||V[v].n.some(u=>S.vb[u]))return false
 function longest(S,p){let best=0;const dfs=(v,used,len)=>{if(len>best)best=len;if(len>0&&S.vb[v]&&S.vb[v][0]!==p)return;
   for(const e of V[v].e)if(S.eb[e]===p&&!used.has(e)){used.add(e);dfs(E[e].a===v?E[e].b:E[e].a,used,len+1);used.delete(e)}};
   V.forEach((_,v)=>{if(V[v].e.some(e=>S.eb[e]===p))dfs(v,new Set(),0)});return best}
-function updLR(S,me){S.L=[longest(S,0),longest(S,1)];if(S.lr!==-1&&S.L[S.lr]<5)S.lr=-1;
-  for(const p of[me,1-me])if(S.L[p]>=5&&(S.lr===-1||(S.lr!==p&&S.L[p]>S.L[S.lr]))){S.lr=p;S.log.unshift(`${S.P[p].name} מחזיק בדרך הארוכה (${S.L[p]})`)}}
+function updLR(S,me){S.L=S.P.map((_,i)=>longest(S,i));if(S.lr!==-1&&S.L[S.lr]<5)S.lr=-1;
+  for(const p of[me,...others(S,me)])if(S.L[p]>=5&&(S.lr===-1||(S.lr!==p&&S.L[p]>S.L[S.lr]))){S.lr=p;S.log.unshift(`${S.P[p].name} מחזיק בדרך הארוכה (${S.L[p]})`)}}
 function win(S,p){if(S.phase!=='over'&&vp(S,p,true)>=S.target){S.phase='over';S.winner=p;const h=S.P[p].dev[1];S.log.unshift(`🏆 ${S.P[p].name} ניצח עם ${vp(S,p,true)} נקודות!${h?` (כולל ${h} קלפי נקודת ניצחון)`:''}`)}}
+function steal(S,me,o){const O=S.P[o],pool=[];O.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});if(!pool.length)return'';const i=pool[rnd(pool.length)];O.res[i]--;S.P[me].res[i]++;return` וגנב ${RES[i]} מ${O.name}`}
 function act(S,me,a){
   const P=S.P[me],nm=P.name;
-  if(a.t==='accept'||a.t==='decline'){if(!S.offer||S.offer.from===me)return'אין הצעה';
-    if(a.t==='decline'){S.log.unshift(`${nm} דחה את ההצעה`);S.offer=null;return''}
-    const o=S.offer,F=S.P[o.from];if(o.get.some((c,i)=>P.res[i]<c))return'אין לך מספיק קלפים';if(o.give.some((c,i)=>F.res[i]<c))return'להציע כבר אין מספיק';
-    o.give.forEach((c,i)=>{F.res[i]-=c;P.res[i]+=c});o.get.forEach((c,i)=>{P.res[i]-=c;F.res[i]+=c});S.log.unshift(`עסקה: ${F.name} נתן ${resList(o.give)} וקיבל ${resList(o.get)}`);S.offer=null;return''}
+  if(a.t==='accept'||a.t==='decline'){const o=S.offer;if(!o||o.from===me||o.dec.includes(me))return'אין הצעה';
+    if(a.t==='decline'){o.dec.push(me);S.log.unshift(`${nm} דחה את ההצעה`);if(others(S,o.from).every(i=>o.dec.includes(i)))S.offer=null;return''}
+    const F=S.P[o.from];if(o.get.some((c,i)=>P.res[i]<c))return'אין לך מספיק קלפים';if(o.give.some((c,i)=>F.res[i]<c))return'למציע כבר אין מספיק';
+    o.give.forEach((c,i)=>{F.res[i]-=c;P.res[i]+=c});o.get.forEach((c,i)=>{P.res[i]-=c;F.res[i]+=c});S.log.unshift(`עסקה: ${F.name} נתן ל${nm} ${resList(o.give)} וקיבל ${resList(o.get)}`);S.offer=null;return''}
   if(me!==S.turn)return'לא התור שלך';
   if(a.t==='place'){
     if(S.phase==='setup'){if(a.k!==S.sub)return'עכשיו מציבים '+(S.sub==='s'?'יישוב':'דרך');
       if(a.k==='s'){if(!canSettle(S,me,a.id,true))return'אי אפשר כאן — צריך מרחק של שתי צלעות מיישוב אחר';S.vb[a.id]=[me,'s'];
-        if(S.su>=2){const g=[0,0,0,0,0];V[a.id].h.forEach(h=>{const r=TER[S.hx[h].t].r;if(r>=0){P.res[r]++;g[r]++}});S.log.unshift(`${nm} הציב יישוב וקיבל ${resList(g)}`)}else S.log.unshift(`${nm} הציב יישוב`);
+        if(S.su>=N(S)){const g=[0,0,0,0,0];V[a.id].h.forEach(h=>{const r=TER[S.hx[h].t].r;if(r>=0){P.res[r]++;g[r]++}});S.log.unshift(`${nm} הציב יישוב וקיבל ${resList(g)}`)}else S.log.unshift(`${nm} הציב יישוב`);
         S.lastV=a.id;S.sub='r';return''}
       if(!canRoad(S,me,a.id,true))return'הדרך צריכה לצאת מהיישוב החדש';S.eb[a.id]=me;S.su++;S.sub='s';
-      if(S.su===4){S.phase='roll';S.turn=0;S.log.unshift('שלב ההצבה הסתיים — מתחילים!')}else S.turn=ORDER[S.su];return''}
+      if(S.su===2*N(S)){S.phase='roll';S.turn=0;updLR(S,me);S.log.unshift('שלב ההצבה הסתיים — מתחילים!')}else S.turn=setupOrder(N(S))[S.su];return''}
     if(S.phase!=='main')return'קודם מטילים קוביות';if(S.offer)return'יש הצעה פתוחה';
     const free=a.k==='r'&&S.rb>0,c=free?[0,0,0,0,0]:COST[a.k];if(c.some((x,i)=>P.res[i]<x))return'אין מספיק משאבים';if(cnt(S,me,a.k)>=LIM[a.k]){if(free)S.rb=0;return'נגמרו החלקים מהסוג הזה'}
-    if(free)S.rb--;
     if(a.k==='r'&&!canRoad(S,me,a.id))return'דרך חייבת להתחבר לדרך או ליישוב שלך';
     if(a.k==='s'&&!canSettle(S,me,a.id))return'יישוב צריך דרך שלך ומרחק מיישובים אחרים';
     if(a.k==='c'&&!(S.vb[a.id]&&S.vb[a.id][0]===me&&S.vb[a.id][1]==='s'))return'עיר בונים במקום יישוב שלך';
-    c.forEach((x,i)=>P.res[i]-=x);if(a.k==='r')S.eb[a.id]=me;else S.vb[a.id]=[me,a.k];
-    S.log.unshift(`${nm} בנה ${{r:'דרך',s:'יישוב',c:'עיר'}[a.k]}`);updLR(S,me);win(S,me);return''}
+    if(free)S.rb--;c.forEach((x,i)=>P.res[i]-=x);if(a.k==='r')S.eb[a.id]=me;else S.vb[a.id]=[me,a.k];
+    S.log.unshift(`${nm} בנה ${{r:'דרך',s:'יישוב',c:'עיר'}[a.k]}${free?' (בחינם)':''}`);updLR(S,me);win(S,me);return''}
   if(a.t==='roll'){if(S.phase!=='roll')return'כבר הטלת';const d=[1+rnd(6),1+rnd(6)],s=d[0]+d[1];S.dice=d;
-    if(s===7){S.P.forEach(p=>{const n=tot(p);if(n>7){let k=Math.floor(n/2);const lost=[0,0,0,0,0];while(k--){const pool=[];p.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});const i=pool[rnd(pool.length)];p.res[i]--;lost[i]++}S.log.unshift(`${p.name} איבד חצי מהקלפים: ${resList(lost)}`)}});
+    if(s===7){if(!awake(S)){S.phase='main';S.log.unshift(`${nm} הטיל 7 — השודד ישן עד שלכל השחקנים יהיו 3 נקודות`);return''}
+      S.P.forEach(p=>{const n=tot(p);if(n>7){let k=Math.floor(n/2);const lost=[0,0,0,0,0];while(k--){const pool=[];p.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});const i=pool[rnd(pool.length)];p.res[i]--;lost[i]++}S.log.unshift(`${p.name} איבד חצי מהקלפים: ${resList(lost)}`)}});
       S.phase='robber';S.log.unshift(`${nm} הטיל 7 — מזיזים את השודד`);return''}
-    const g=[[0,0,0,0,0],[0,0,0,0,0]];S.hx.forEach((h,hi)=>{if(h.n!==s||hi===S.rob)return;const r=TER[h.t].r;HX[hi].v.forEach(v=>{const o=S.vb[v];if(o){const k=o[1]==='c'?2:1;S.P[o[0]].res[r]+=k;g[o[0]][r]+=k}})});
-    S.log.unshift(`${nm} הטיל ${s} · ${S.P[0].name}: ${resList(g[0])} · ${S.P[1].name}: ${resList(g[1])}`);S.phase='main';return''}
-  if(a.t==='robber'){if(S.phase!=='robber')return'';if(a.h===S.rob)return'בחרו משושה אחר';S.rob=a.h;const O=S.P[1-me];let msg='';
-    if(HX[a.h].v.some(v=>S.vb[v]&&S.vb[v][0]===1-me)&&tot(O)>0){const pool=[];O.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});const i=pool[rnd(pool.length)];O.res[i]--;P.res[i]++;msg=` וגנב ${RES[i]} מ${O.name}`}
-    S.log.unshift(`${nm} הזיז את השודד ל${TER[S.hx[a.h].t].n}${msg}`);S.phase=S.afterRob||'main';S.afterRob=null;return''}
+    const g=S.P.map(()=>[0,0,0,0,0]);S.hx.forEach((h,hi)=>{if(h.n!==s||hi===S.rob)return;const r=TER[h.t].r;HX[hi].v.forEach(v=>{const o=S.vb[v];if(o){const k=o[1]==='c'?2:1;S.P[o[0]].res[r]+=k;g[o[0]][r]+=k}})});
+    const parts=S.P.map((q,i)=>g[i].some(Boolean)?`${q.name}: ${resList(g[i])}`:'').filter(Boolean);
+    S.log.unshift(`${nm} הטיל ${s} · ${parts.join(' · ')||'אף אחד לא קיבל'}`);S.phase='main';return''}
+  if(a.t==='robber'){if(S.phase!=='robber')return'';if(!(a.h>=0&&a.h<19)||a.h===S.rob)return'בחרו משושה אחר';const vs=victims(S,me,a.h);
+    let v=-1;if(vs.length===1)v=vs[0];else if(vs.length>1){if(!vs.includes(a.v))return'בחרו ממי לגנוב';v=a.v}
+    S.rob=a.h;const msg=v>=0?steal(S,me,v):'';S.log.unshift(`${nm} הזיז את השודד ל${TER[S.hx[a.h].t].n}${msg}`);S.phase=S.afterRob||'main';S.afterRob=null;return''}
   if(a.t==='dev'){const c=a.c;if(S.offer)return'יש הצעה פתוחה';if(S.played)return'אפשר לשחק רק קלף פיתוח אחד בתור';if(c===1||!(P.dev[c]>0))return'אין לך קלף כזה שאפשר לשחק';
-    if(!(S.phase==='main'||(c===0&&S.phase==='roll')))return'את הקלף הזה משחקים אחרי הטלת הקוביות';const O=S.P[1-me];
+    if(!(S.phase==='main'||(c===0&&S.phase==='roll')))return'את הקלף הזה משחקים אחרי הטלת הקוביות';
     if(c===3&&!(a.r>=0&&a.r<5&&a.s>=0&&a.s<5))return'בחרו 2 משאבים';if(c===4&&!(a.r>=0&&a.r<5))return'בחרו משאב';
     P.dev[c]--;S.played=true;
-    if(c===0){P.kn++;S.afterRob=S.phase;S.phase='robber';S.log.unshift(`${nm} שיחק אביר`);updLA(S,me);win(S,me)}
+    if(c===0){P.kn++;updLA(S,me);if(awake(S)){S.afterRob=S.phase;S.phase='robber';S.log.unshift(`${nm} שיחק אביר`)}else S.log.unshift(`${nm} שיחק אביר (השודד עדיין ישן, האביר נספר לצבא)`);win(S,me)}
     else if(c===2){S.rb=Math.min(2,LIM.r-cnt(S,me,'r'));S.log.unshift(`${nm} שיחק בניית דרכים`)}
     else if(c===3){P.res[a.r]++;P.res[a.s]++;S.log.unshift(`${nm} שיחק שנת שפע ולקח ${RES[a.r]} ו${RES[a.s]}`)}
-    else{const k=O.res[a.r];O.res[a.r]=0;P.res[a.r]+=k;S.log.unshift(`${nm} שיחק מונופול על ${RES[a.r]} ולקח ${k} קלפים`)}
+    else{let k=0;others(S,me).forEach(o=>{k+=S.P[o].res[a.r];S.P[o].res[a.r]=0});P.res[a.r]+=k;S.log.unshift(`${nm} שיחק מונופול על ${RES[a.r]} ולקח ${k} קלפים`)}
     return''}
   if(S.phase!=='main')return'לא עכשיו';
   if(a.t==='buy'){if(S.offer)return'יש הצעה פתוחה';if(!S.deck.length)return'נגמרו קלפי הפיתוח';if(COST.d.some((x,i)=>P.res[i]<x))return'אין מספיק משאבים';
     COST.d.forEach((x,i)=>P.res[i]-=x);const c=S.deck.pop();if(c===1)P.dev[1]++;else P.nd[c]++;S.log.unshift(`${nm} קנה קלף פיתוח`);win(S,me);return''}
-  if(a.t==='bank'){const r=rate(S,me,a.g);if(P.res[a.g]<r||a.g===a.w)return`צריך ${r} קלפים מאותו סוג`;P.res[a.g]-=r;P.res[a.w]++;S.log.unshift(`${nm} החליף ${r} ${RES[a.g]} ב-1 ${RES[a.w]}`);return''}
+  if(a.t==='bank'){if(S.offer)return'יש הצעה פתוחה';if(!(a.g>=0&&a.g<5&&a.w>=0&&a.w<5))return'?';const r=rate(S,me,a.g);if(P.res[a.g]<r||a.g===a.w)return`צריך ${r} קלפים מאותו סוג`;P.res[a.g]-=r;P.res[a.w]++;S.tc++;S.log.unshift(`${nm} החליף ${r} ${RES[a.g]} ב-1 ${RES[a.w]}`);return''}
   if(a.t==='offer'){const ok=x=>Array.isArray(x)&&x.length===5&&x.every(n=>Number.isInteger(n)&&n>=0);if(!ok(a.give)||!ok(a.get)||!a.give.some(Boolean)||!a.get.some(Boolean))return'בחרו מה נותנים ומה מבקשים';
-    if(a.give.some((c,i)=>P.res[i]<c))return'אין לך את מה שאתה מציע';S.offer={from:me,give:a.give,get:a.get};S.log.unshift(`${nm} הציע עסקה`);return''}
+    if(S.offer)return'יש כבר הצעה פתוחה';if(a.give.some((c,i)=>P.res[i]<c))return'אין לך את מה שאתה מציע';S.offer={from:me,give:a.give,get:a.get,dec:[]};S.log.unshift(`${nm} הציע עסקה: נותן ${resList(a.give)}, מבקש ${resList(a.get)}`);return''}
   if(a.t==='cancel'){S.offer=null;return''}
-  if(a.t==='end'){if(S.offer)return'יש הצעה פתוחה';P.nd.forEach((n,i)=>P.dev[i]+=n);P.nd=[0,0,0,0,0];S.played=false;S.rb=0;S.turn=1-me;S.phase='roll';S.log.unshift(`${nm} סיים את התור`);return''}
+  if(a.t==='end'){if(S.offer)return'יש הצעה פתוחה';P.nd.forEach((n,i)=>P.dev[i]+=n);P.nd=[0,0,0,0,0];S.played=false;S.rb=0;S.tc=0;S.turn=(me+1)%N(S);S.phase='roll';S.log.unshift(`${nm} סיים את התור`);return''}
   return'?'}
 
+// ---------- computer players ----------
+const pips=n=>n?6-Math.abs(7-n):0;
+function produces(S,p){const r=[0,0,0,0,0];Object.entries(S.vb).forEach(([v,o])=>{if(o[0]!==p)return;V[+v].h.forEach(h=>{const t=TER[S.hx[h].t].r;if(t>=0)r[t]+=pips(S.hx[h].n)*(o[1]==='c'?2:1)})});return r}
+function vScore(S,p,v,prod){prod=prod||produces(S,p);let s=0;const seen=new Set();
+  V[v].h.forEach(h=>{const x=S.hx[h],r=TER[x.t].r;if(r<0)return;const pp=pips(x.n)*(h===S.rob?.3:1);s+=pp;if(!seen.has(r)&&prod[r]===0)s+=1.6;seen.add(r);if((r===3||r===4)&&cnt(S,p,'s')+cnt(S,p,'c')>=2)s+=pp*.15});
+  PORTPOS.forEach((q,k)=>{const e=E[q.e];if(e.a===v||e.b===v){const t=S.ports[k];s+=t<0?1.2:(prod[t]>=5?2.5:.6)}});return s}
+function bestSettle(S,p,setup){const prod=produces(S,p);let best=-1,bs=-1e9;V.forEach((_,v)=>{if(canSettle(S,p,v,setup)){const s=vScore(S,p,v,prod);if(s>bs){bs=s;best=v}}});return best}
+function roadToward(S,p){const prod=produces(S,p),opp=v=>S.vb[v]&&S.vb[v][0]!==p;
+  const src=V.map((_,v)=>v).filter(v=>(S.vb[v]&&S.vb[v][0]===p)||(!opp(v)&&V[v].e.some(e=>S.eb[e]===p)));
+  const dist={},first={},q=[];src.forEach(v=>{dist[v]=0;q.push(v)});let best=null,bs=-1e9;
+  while(q.length){const v=q.shift();if(dist[v]>=4)continue;if(dist[v]>0&&opp(v))continue;
+    for(const e of V[v].e){if(S.eb[e]!=null)continue;const u=E[e].a===v?E[e].b:E[e].a;if(dist[u]!=null)continue;dist[u]=dist[v]+1;first[u]=dist[v]===0?e:first[v];q.push(u);
+      if(!S.vb[u]&&!V[u].n.some(w=>S.vb[w])){const s=vScore(S,p,u,prod)-1.8*dist[u];if(s>bs){bs=s;best=u}}}}
+  return best==null?-1:first[best]}
+function anyRoad(S,p){return E.findIndex((_,e)=>canRoad(S,p,e,false))}
+function needFor(S,p){const P=S.P[p];if(cnt(S,p,'s')>0&&cnt(S,p,'c')<4)return COST.c;if(cnt(S,p,'s')<5&&bestSettle(S,p,false)>=0)return COST.s;if(cnt(S,p,'s')<5&&cnt(S,p,'r')<15)return[1,1,1,1,0];return COST.d}
+function botRobber(S,p){let best=-1,bs=-1e9;S.hx.forEach((x,h)=>{if(h===S.rob)return;let s=0;HX[h].v.forEach(v=>{const o=S.vb[v];if(!o)return;const w=(o[1]==='c'?2:1)*pips(x.n);s+=o[0]===p?-3*w:w*(1+vp(S,o[0])/6)+(tot(S.P[o[0]])>0?1:0)});if(s>bs){bs=s;best=h}});
+  const vs=victims(S,p,best);const v=vs.sort((a,b)=>vp(S,b)-vp(S,a)||tot(S.P[b])-tot(S.P[a]))[0];return{t:'robber',h:best,v:v==null?-1:v}}
+function botOffer(S,p){const o=S.offer,P=S.P[p];if(o.get.some((c,i)=>P.res[i]<c))return{t:'decline'};if(vp(S,o.from)>=S.target-2)return{t:'decline'};
+  const need=needFor(S,p),miss=need.map((c,i)=>Math.max(0,c-P.res[i])),val=i=>1+(miss[i]?1.5:0)-(P.res[i]-need[i]>=2?.6:0);
+  let gain=0,loss=0;o.give.forEach((c,i)=>gain+=c*val(i));o.get.forEach((c,i)=>{const after=P.res[i]-c;loss+=c*(after<need[i]?2.2:val(i))});return gain-loss>.4?{t:'accept'}:{t:'decline'}}
+function botAction(S,p){const P=S.P[p],has=c=>c.every((x,i)=>P.res[i]>=x);
+  if(S.phase==='setup'){if(S.sub==='s')return{t:'place',k:'s',id:bestSettle(S,p,true)};
+    let be=-1,bs=-1e9;V[S.lastV].e.forEach(e=>{if(S.eb[e]!=null)return;const u=E[e].a===S.lastV?E[e].b:E[e].a;let s=0;V[u].n.forEach(w=>{if(w!==S.lastV&&canSettle(S,p,w,true))s=Math.max(s,vScore(S,p,w))});if(s>bs){bs=s;be=e}});return{t:'place',k:'r',id:be}}
+  if(S.phase==='robber')return botRobber(S,p);
+  const onMe=HX[S.rob].v.some(v=>S.vb[v]&&S.vb[v][0]===p)&&pips(S.hx[S.rob].n)>=3;
+  if(S.phase==='roll'){if(!S.played&&P.dev[0]>0&&onMe&&awake(S))return{t:'dev',c:0};return{t:'roll'}}
+  if(S.phase!=='main')return{t:'end'};
+  if(S.rb>0){const e=roadToward(S,p);const e2=e>=0?e:anyRoad(S,p);if(e2>=0)return{t:'place',k:'r',id:e2}}
+  if(cnt(S,p,'c')<4&&has(COST.c)){let best=-1,bs=-1;Object.entries(S.vb).forEach(([v,o])=>{if(o[0]===p&&o[1]==='s'){const s=vScore(S,p,+v);if(s>bs){bs=s;best=+v}}});if(best>=0)return{t:'place',k:'c',id:best}}
+  const spot=cnt(S,p,'s')<5?bestSettle(S,p,false):-1;
+  if(spot>=0&&has(COST.s))return{t:'place',k:'s',id:spot};
+  if(!S.played){
+    if(P.dev[4]>0){let br=-1,bk=2;[0,1,2,3,4].forEach(r=>{const k=others(S,p).reduce((a,o)=>a+S.P[o].res[r],0);if(k>bk){bk=k;br=r}});if(br>=0)return{t:'dev',c:4,r:br}}
+    if(P.dev[3]>0){const need=needFor(S,p),miss=[];need.forEach((c,i)=>{for(let j=P.res[i];j<c;j++)miss.push(i)});if(miss.length&&miss.length<=2)return{t:'dev',c:3,r:miss[0],s:miss[1]??miss[0]}}
+    if(P.dev[2]>0&&spot<0&&cnt(S,p,'r')<=13&&roadToward(S,p)>=0)return{t:'dev',c:2};
+    if(P.dev[0]>0&&onMe&&awake(S))return{t:'dev',c:0}}
+  if(spot<0&&cnt(S,p,'s')<5&&cnt(S,p,'r')<15&&has(COST.r)){const e=roadToward(S,p);if(e>=0)return{t:'place',k:'r',id:e}}
+  const need=needFor(S,p);
+  if(has(COST.d)&&S.deck.length&&(need===COST.d||tot(P)>7||(!has(need)&&need!==COST.c)))return{t:'buy'};
+  if(S.tc<3&&!has(need)){const miss=need.findIndex((c,i)=>P.res[i]<c);if(miss>=0){const g=[0,1,2,3,4].filter(i=>i!==miss&&P.res[i]-need[i]>=rate(S,p,i)).sort((a,b)=>(P.res[b]-need[b])-(P.res[a]-need[a]))[0];if(g!=null)return{t:'bank',g,w:miss}}}
+  return{t:'end'}}
+function botFallback(S,p){if(S.phase==='setup'){if(S.sub==='s'){const v=V.findIndex((_,i)=>canSettle(S,p,i,true));return{t:'place',k:'s',id:v}}return{t:'place',k:'r',id:E.findIndex((_,e)=>canRoad(S,p,e,true))}}
+  if(S.phase==='roll')return{t:'roll'};if(S.phase==='robber'){const h=[...Array(19).keys()].find(h=>h!==S.rob);return{t:'robber',h,v:victims(S,p,h)[0]??-1}}return{t:'end'}}
+
 // ---------- app state ----------
-let S=null,mode='local',me=0,code='',gdoc=null,unsub=null,rev=0,busy=false,build=null,db=null,loadTimer=null,lan=false;
+let S=null,mode='local',me=0,code='',gdoc=null,unsub=null,rev=0,busy=false,build=null,db=null,loadTimer=null,lan=false,botTimer=null,lastHuman=0;
 // local-network store: the host phone's app serves this page and keeps the game documents
 const lanSnap=j=>({exists:j!=null,data:()=>j,metadata:{fromCache:false,hasPendingWrites:false}});
+async function tfetch(u,o,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||8000);try{return await fetch(u,{...(o||{}),cache:'no-store',signal:c.signal})}finally{clearTimeout(t)}}
 const lanDb={doc(path){const u='/api/doc?p='+encodeURIComponent(path);return{
-  async get(){const r=await fetch(u,{cache:'no-store'});return lanSnap(await r.json())},
-  async set(d){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(d)});if(!r.ok)throw new Error('save')},
+  async get(){const r=await tfetch(u);if(!r.ok)throw new Error('get');return lanSnap(await r.json())},
+  async set(d){const r=await tfetch(u,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(d)});if(!r.ok)throw new Error('save')},
   onSnapshot(next,err){let stop=false,last=null,fails=0;const tick=async()=>{if(stop)return;
-    try{const r=await fetch(u,{cache:'no-store'});const t=await r.text();fails=0;if(t!==last){last=t;next(lanSnap(JSON.parse(t)))}}catch(e){if(++fails===8)toast('אין קשר למכשיר המארח — בדקו שאתם על אותה רשת')}
-    setTimeout(tick,stop?0:700)};tick();return()=>{stop=true}}}}};
+    try{const r=await tfetch(u,null,6000);const t=await r.text();if(!r.ok)throw new Error('poll');fails=0;if(t!==last){last=t;next(lanSnap(JSON.parse(t)))}}
+    catch(e){if(++fails===6)toast('אין קשר למכשיר המארח — בדקו שאתם מחוברים לרשת שלו')}
+    if(!stop)setTimeout(tick,700)};tick();return()=>{stop=true}}}}};
 let token=store.get('isle-token');if(!token){token=Math.random().toString(36).slice(2,12);store.set('isle-token',token)}
-const actor=a=>mode==='local'?((a.t==='accept'||a.t==='decline')?1-S.offer.from:S.turn):me;
-const myTurn=()=>S&&(mode==='local'||me===S.turn)&&!['wait','over'].includes(S.phase);
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
-async function doAct(a){if(!S||busy)return;const S2=clone(S),err=act(S2,actor(a),a);if(err){toast(err);return}
-  const hadRb=S.rb>0;S2.log=S2.log.slice(0,40);S=S2;if(a.t==='place'&&S.phase==='main'&&build!=='r')build=null;if(a.t==='place'&&hadRb&&!S.rb)build=null;if(['end','roll'].includes(a.t))build=null;if(a.t==='dev'&&a.c===2)build='r';if(build){const Q=S.P[S.turn];if(S.phase!=='main'||(!(build==='r'&&S.rb>0)&&!COST[build].every((x,i)=>Q.res[i]>=x)))build=null}render();
-  if(mode==='local'){store.set('isle-local',S);return}
-  busy=true;try{rev++;await gdoc.set({s:S,rev})}catch(e){toast('השמירה נכשלה — בדקו חיבור')}busy=false}
+const isBot=i=>!!(S&&S.P[i]&&S.P[i].bot);
+const myTurn=()=>S&&!['wait','over'].includes(S.phase)&&!isBot(S.turn)&&(mode==='local'||me===S.turn);
+const runsBots=()=>mode==='local'||me===0;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)}
+async function resync(){if(mode!=='online'||!gdoc)return;try{const s=await gdoc.get();if(s.exists){const d=s.data();rev=d.rev||0;S=fix(d.s);render()}}catch(e){}}
+async function save(){if(mode==='local'){store.set('isle-local',S);return}
+  busy=true;rev++;const body={s:S,rev};let ok=false;
+  for(let k=0;k<2&&!ok;k++){try{await gdoc.set(body);ok=true}catch(e){await new Promise(r=>setTimeout(r,700))}}
+  busy=false;if(!ok){toast('המהלך לא נשמר — הלוח סונכרן מחדש, נסו שוב');await resync()}render()}
+async function doAct(a,who){if(!S||busy)return false;if(who==null)who=mode==='local'?S.turn:me;
+  const S2=clone(S),err=act(S2,who,a);if(err){if(!isBot(who))toast(err);return false}
+  const hadRb=S.rb>0;S2.log=S2.log.slice(0,50);S=S2;
+  if(a.t==='place'&&S.phase==='main'&&build!=='r')build=null;if(a.t==='place'&&hadRb&&!S.rb)build=null;if(['end','roll'].includes(a.t))build=null;if(a.t==='dev'&&a.c===2&&!isBot(who))build='r';
+  if(build){const Q=S.P[S.turn];if(S.phase!=='main'||isBot(S.turn)||(!(build==='r'&&S.rb>0)&&!COST[build].every((x,i)=>Q.res[i]>=x)))build=null}
+  render();await save();return true}
+// computer players move one step at a time so people can follow
+function botTick(){clearTimeout(botTimer);if(!S||!runsBots()||['wait','over'].includes(S.phase))return;
+  const o=S.offer;
+  if(o){const r=S.P.findIndex((q,i)=>q.bot&&i!==o.from&&!o.dec.includes(i));if(r>=0)botTimer=setTimeout(()=>{if(S.offer)doAct(botOffer(S,r),r)},900);return}
+  if(!isBot(S.turn))return;const p=S.turn;
+  botTimer=setTimeout(async()=>{if(!S||busy||S.turn!==p||!isBot(p))return;let a;try{a=botAction(S,p)}catch(e){a=null}
+    if(!a||!(await doAct(a,p)))await doAct(botFallback(S,p),p)},S.phase==='setup'?500:750)}
 
 // ---------- board ----------
 const svg=$('board');
@@ -247,36 +329,41 @@ function render(){if(!S){svg.innerHTML='';return}
   S.hx.forEach((x,i)=>{const H=HX[i],T=TER[x.t],pts=H.v.map(v=>`${V[v].x},${V[v].y}`).join(' ');
     h+=`<polygon points="${pts}" fill="${T.c}" stroke="#f6edd3" stroke-width="3"/>`;
     h+=`<polygon points="${H.v.map(v=>`${H.x+(V[v].x-H.x)*.62},${H.y+(V[v].y-H.y)*.62}`).join(' ')}" fill="${T.d}" opacity=".35"/>`;
-    if(x.n){const red=x.n===6||x.n===8,pips=6-Math.abs(7-x.n);
-      h+=`<circle cx="${H.x}" cy="${H.y}" r="15" fill="#fbf5e6" filter="url(#sh)"/><text x="${H.x}" y="${H.y+3}" text-anchor="middle" font-family="Heebo" font-weight="800" font-size="${red?17:15}" fill="${red?'#c0392b':'#2a2a2a'}">${x.n}</text>`;
-      for(let k=0;k<pips;k++)h+=`<circle cx="${H.x+(k-(pips-1)/2)*3.2}" cy="${H.y+9}" r="1.1" fill="${red?'#c0392b':'#2a2a2a'}"/>`}
-    else h+=`<text x="${H.x}" y="${H.y+5}" text-anchor="middle" font-family="Heebo" font-size="12" fill="#7a6a42">מדבר</text>`;
-    if(i===S.rob)h+=`<g transform="translate(${H.x+20},${H.y-6})" filter="url(#sh)"><ellipse cx="0" cy="14" rx="9" ry="4" fill="#1d1d1b"/><path d="M-7 13 Q-8 0 0 -2 Q8 0 7 13Z" fill="#2b2b2b"/><circle cx="0" cy="-6" r="6" fill="#2b2b2b"/></g>`;
+    if(x.n){const red=x.n===6||x.n===8,pp=pips(x.n);
+      h+=`<circle cx="${H.x}" cy="${H.y}" r="15" fill="#fbf5e6" filter="url(#sh)"/><text x="${H.x}" y="${H.y+3}" text-anchor="middle" font-family="Heebo,sans-serif" font-weight="800" font-size="${red?17:15}" fill="${red?'#c0392b':'#2a2a2a'}">${x.n}</text>`;
+      for(let k=0;k<pp;k++)h+=`<circle cx="${H.x+(k-(pp-1)/2)*3.2}" cy="${H.y+9}" r="1.1" fill="${red?'#c0392b':'#2a2a2a'}"/>`}
+    else h+=`<text x="${H.x}" y="${H.y+5}" text-anchor="middle" font-family="Heebo,sans-serif" font-size="12" fill="#7a6a42">מדבר</text>`;
+    if(i===S.rob)h+=`<g transform="translate(${H.x+20},${H.y-6})" filter="url(#sh)" opacity="${awake(S)?1:.55}"><ellipse cx="0" cy="14" rx="9" ry="4" fill="#1d1d1b"/><path d="M-7 13 Q-8 0 0 -2 Q8 0 7 13Z" fill="#2b2b2b"/><circle cx="0" cy="-6" r="6" fill="#2b2b2b"/></g>`;
     if(tgt==='h'&&i!==S.rob)h+=`<polygon class="hot pulse" data-h="${i}" points="${pts}" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>`});
   PORTPOS.forEach((q,k)=>{const t=S.ports[k],e=E[q.e],A=V[e.a],B=V[e.b],col=t<0?'#fbf5e6':RCOL[t];
     h+=`<line x1="${q.x}" y1="${q.y}" x2="${A.x}" y2="${A.y}" stroke="#8a6a3a" stroke-width="3"/><line x1="${q.x}" y1="${q.y}" x2="${B.x}" y2="${B.y}" stroke="#8a6a3a" stroke-width="3"/>`;
-    h+=`<circle cx="${q.x}" cy="${q.y}" r="17" fill="${col}" stroke="#5c4424" stroke-width="2" filter="url(#sh)"/><text x="${q.x}" y="${q.y+(t<0?4:0)}" text-anchor="middle" font-family="Heebo" font-weight="800" font-size="11" fill="#1d1d1b">${t<0?'3:1':'2:1'}</text>${t<0?'':`<text x="${q.x}" y="${q.y+10}" text-anchor="middle" font-family="Heebo" font-weight="600" font-size="8" fill="#1d1d1b">${RES[t]}</text>`}`});
+    h+=`<circle cx="${q.x}" cy="${q.y}" r="17" fill="${col}" stroke="#5c4424" stroke-width="2" filter="url(#sh)"/><text x="${q.x}" y="${q.y+(t<0?4:0)}" text-anchor="middle" font-family="Heebo,sans-serif" font-weight="800" font-size="11" fill="#1d1d1b">${t<0?'3:1':'2:1'}</text>${t<0?'':`<text x="${q.x}" y="${q.y+10}" text-anchor="middle" font-family="Heebo,sans-serif" font-weight="600" font-size="8" fill="#1d1d1b">${RES[t]}</text>`}`});
   E.forEach((e,i)=>{const o=S.eb[i],A=V[e.a],B=V[e.b],x1=A.x+(B.x-A.x)*.16,y1=A.y+(B.y-A.y)*.16,x2=A.x+(B.x-A.x)*.84,y2=A.y+(B.y-A.y)*.84;
-    if(o!=null)h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1b" stroke-width="9" stroke-linecap="round" opacity=".35"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${PC[o]}" stroke-width="6.5" stroke-linecap="round"/>`;
+    if(o!=null)h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1b" stroke-width="9" stroke-linecap="round" opacity=".4"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${PC[o]}" stroke-width="6.5" stroke-linecap="round"/>`;
     else if(tgt==='r'&&canRoad(S,p,i,S.phase==='setup'))h+=`<g class="hot" data-e="${i}"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="transparent" stroke-width="22"/><line class="pulse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 6"/></g>`});
   V.forEach((v,i)=>{const o=S.vb[i],x=v.x,y=v.y;
-    if(o){const c=PC[o[0]];h+=o[1]==='s'?`<path filter="url(#sh)" d="M${x-8} ${y+7}V${y-2}L${x} ${y-10}L${x+8} ${y-2}V${y+7}Z" fill="${c}" stroke="#fff" stroke-width="2"/>`
-      :`<path filter="url(#sh)" d="M${x-12} ${y+9}V${y-3}L${x-6} ${y-10}L${x} ${y-3}V${y-6}H${x+12}V${y+9}Z" fill="${c}" stroke="#fff" stroke-width="2"/>`;
+    if(o){const c=PC[o[0]],sk=PS[o[0]];h+=o[1]==='s'?`<path filter="url(#sh)" d="M${x-8} ${y+7}V${y-2}L${x} ${y-10}L${x+8} ${y-2}V${y+7}Z" fill="${c}" stroke="${sk}" stroke-width="2"/>`
+      :`<path filter="url(#sh)" d="M${x-12} ${y+9}V${y-3}L${x-6} ${y-10}L${x} ${y-3}V${y-6}H${x+12}V${y+9}Z" fill="${c}" stroke="${sk}" stroke-width="2"/>`;
       if(tgt==='c'&&o[0]===p&&o[1]==='s')h+=`<g class="hot" data-v="${i}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle class="pulse" cx="${x}" cy="${y}" r="14" fill="none" stroke="#fff" stroke-width="3"/></g>`}
-    else if(tgt==='s'&&canSettle(S,p,i,S.phase==='setup'))h+=`<g class="hot" data-v="${i}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle class="pulse" cx="${x}" cy="${y}" r="7" fill="#fff" stroke="${PC[p]}" stroke-width="3"/></g>`});
-  svg.innerHTML=h;renderSide()}
+    else if(tgt==='s'&&canSettle(S,p,i,S.phase==='setup'))h+=`<g class="hot" data-v="${i}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle class="pulse" cx="${x}" cy="${y}" r="7" fill="#fff" stroke="${PC[p]==='#f4f1e8'?'#333':PC[p]}" stroke-width="3"/></g>`});
+  svg.innerHTML=h;renderSide();botTick()}
 svg.addEventListener('click',e=>{const g=e.target.closest('.hot');if(!g)return;
-  if(g.dataset.h)doAct({t:'robber',h:+g.dataset.h});else if(g.dataset.e)doAct({t:'place',k:'r',id:+g.dataset.e});else if(g.dataset.v){const v=+g.dataset.v;doAct({t:'place',k:S.vb[v]?'c':(S.phase==='setup'?'s':build),id:v})}});
+  if(g.dataset.h){const hx=+g.dataset.h,vs=victims(S,S.turn,hx);if(vs.length>1)victimDlg(hx,vs);else doAct({t:'robber',h:hx})}
+  else if(g.dataset.e)doAct({t:'place',k:'r',id:+g.dataset.e});else if(g.dataset.v){const v=+g.dataset.v;doAct({t:'place',k:S.vb[v]?'c':(S.phase==='setup'?'s':build),id:v})}});
 
 // ---------- side panel ----------
 const costHtml=c=>c.map((n,i)=>n?Array(n).fill(`<i class="dot" style="background:${RCOL[i]}"></i>`).join(''):'').join('');
+const chip=i=>`<span class="chip" style="background:${PC[i]}"></span>`;
 function renderSide(){
-  const p=S.turn,P=S.P[p],mine=myTurn();
+  const p=S.turn,P=S.P[p],mine=myTurn();if(!isBot(p))lastHuman=p;
   $('tChip').style.background=S.phase==='over'?PC[S.winner]:PC[p];
-  $('tName').textContent=S.phase==='wait'?'ממתינים לחבר':S.phase==='over'?`${S.P[S.winner].name} ניצח!`:(mode==='online'&&mine?'התור שלך':`התור של ${P.name}`);
-  const hints={wait:`שלחו לחבר את הקוד ${code} — הוא נכנס דרך "משחק חדש" ← "הצטרפות"`,setup:S.sub==='s'?'הציבו יישוב התחלתי על אחת הנקודות המהבהבות':'הציבו דרך שיוצאת מהיישוב החדש',roll:'הטילו את הקוביות',robber:'בחרו משושה להעביר אליו את השודד',main:'בנו, סחרו או סיימו את התור',over:'אפשר להתחיל משחק חדש מהכפתור למעלה'};
+  $('tName').textContent=S.phase==='wait'?'ממתינים לשחקנים':S.phase==='over'?`${S.P[S.winner].name} ניצח!`:(mode==='online'&&mine?'התור שלך':`התור של ${P.name}`);
+  const hints={wait:code?`שלחו את הקוד ${code} — מצטרפים דרך "משחק חדש" ← "הצטרפות"`:'לחצו "משחק חדש" כדי להתחיל',setup:S.sub==='s'?'הציבו יישוב התחלתי על אחת הנקודות המהבהבות':'הציבו דרך שיוצאת מהיישוב החדש',roll:'הטילו את הקוביות',robber:'בחרו משושה להעביר אליו את השודד',main:'בנו, סחרו או סיימו את התור',over:'אפשר להתחיל משחק חדש מהכפתור למעלה'};
   if(S.rb>0)hints.main=`הציבו עוד ${S.rb} ${S.rb===1?'דרך':'דרכים'} בחינם (בניית דרכים)`;if(S.afterRob==='roll'&&S.phase==='robber')hints.robber='אביר: בחרו משושה לשודד, ואז הטילו קוביות';
-  $('hint').textContent=(mode==='online'&&!mine&&!['wait','over'].includes(S.phase))?`ממתינים ל${P.name}…`:hints[S.phase];
+  let hint=hints[S.phase];if(!['wait','over'].includes(S.phase)&&!mine)hint=isBot(p)?`${P.name} (מחשב) משחק…`:`ממתינים ל${P.name}…`;
+  if(S.offer&&!['wait','over'].includes(S.phase))hint='ממתינים לתשובות על הצעת העסקה';
+  if(S.fr&&!awake(S)&&!['wait','over'].includes(S.phase))hint+=' · השודד ישן עד שלכולם 3 נקודות';
+  $('hint').textContent=hint;
   $('dice').innerHTML=S.dice?`${S.dice.map(d=>`<span class="die">${d}</span>`).join('')}<span class="sum">= ${S.dice[0]+S.dice[1]}</span>`:'<span class="hint">עוד לא הוטלו קוביות</span>';
   const can=k=>mine&&S.phase==='main'&&!S.offer&&((k==='r'&&S.rb>0)||COST[k].every((x,i)=>P.res[i]>=x))&&cnt(S,p,k)<LIM[k];
   const canBuy=mine&&S.phase==='main'&&!S.offer&&S.deck.length>0&&COST.d.every((x,i)=>P.res[i]>=x),canBank=mine&&S.phase==='main'&&!S.offer&&P.res.some((c,i)=>c>=rate(S,p,i));
@@ -286,24 +373,27 @@ function renderSide(){
    <button class="a" data-b="c" aria-pressed="${build==='c'}" ${can('c')?'':'disabled'}>עיר<small>${costHtml(COST.c)}</small></button>
    <button class="a" data-a="buy" ${canBuy?'':'disabled'}>קלף פיתוח<small>${costHtml(COST.d)}</small></button>
    <button class="a" data-a="bank" ${canBank?'':'disabled'}>בנק ונמלים<small>${[0,1,2,3,4].some(i=>rate(S,p,i)<4)?'יש לך נמל':'4 ← 1'}</small></button>
-   <button class="a" data-a="trade" ${mine&&S.phase==='main'&&!S.offer&&tot(P)>0?'':'disabled'}>הצעה ליריב<small>החלפה</small></button>
+   <button class="a" data-a="trade" ${mine&&S.phase==='main'&&!S.offer&&tot(P)>0?'':'disabled'}>הצעת עסקה<small>לשאר השחקנים</small></button>
    <button class="a main" data-a="end" style="grid-column:1/-1" ${mine&&S.phase==='main'&&!S.offer?'':'disabled'}>סיים תור</button>`;
-  const hi=mode==='online'?me:p,H=S.P[hi];$('handT').textContent=mode==='online'?'הקלפים שלך':`הקלפים של ${H.name}`;
+  const hi=mode==='online'?me:(isBot(p)?lastHuman:p),H=S.P[hi];$('handT').textContent=mode==='online'?'הקלפים שלך':`הקלפים של ${H.name}`;
   const canPlay=c=>hi===p&&mine&&!S.played&&!S.offer&&c!==1&&H.dev[c]>0&&(S.phase==='main'||(c===0&&S.phase==='roll'));
   $('hand').innerHTML=H.res.map((c,i)=>`<div class="rc" style="background:${RCOL[i]}"><b>${c}</b><span>${RES[i]}</span></div>`).join('')+
     (devCount(H)?`<div class="devs">${DEV.map((d,c)=>H.dev[c]+H.nd[c]?`<div class="dv"><div><b>${d.n}${H.dev[c]+H.nd[c]>1?' ×'+(H.dev[c]+H.nd[c]):''}</b>${H.nd[c]?' <em>(חדש — מהתור הבא)</em>':''}<br><span>${d.d}</span></div>${c===1?'':`<button class="b" data-play="${c}" ${canPlay(c)?'':'disabled'}>שחק</button>`}</div>`:'').join('')}</div>`:'');
-  $('players').innerHTML=S.P.map((q,i)=>{const own=mode==='local'?i===S.turn:i===me;return`<div class="pl"><span class="chip" style="background:${PC[i]}"></span><div class="nm">${esc(q.name)}${mode==='online'&&i===me?' (אתה)':''}<div class="meta">${tot(q)} קלפים · ${devCount(q)} קלפי פיתוח · דרך ${S.L[i]} · ${q.kn} אבירים${S.lr===i?' · הדרך הארוכה':''}${S.la===i?' · הצבא הגדול':''}</div></div><span class="vp" dir="ltr">${vp(S,i,own)} / ${S.target}</span></div>`}).join('')+`<p class="note" style="margin:6px 0 0">בחפיסה: ${S.deck.length} קלפי פיתוח</p>`;
+  $('players').innerHTML=S.P.map((q,i)=>{const own=i===hi;return`<div class="pl${i===p&&!['wait','over'].includes(S.phase)?' now':''}">${chip(i)}<div class="nm">${esc(q.name)}${q.bot?' <em class="tag">מחשב</em>':''}${mode==='online'&&i===me?' (אתה)':''}<div class="meta">${tot(q)} קלפים · ${devCount(q)} קלפי פיתוח · דרך ${S.L[i]} · ${q.kn} אבירים${S.lr===i?' · הדרך הארוכה':''}${S.la===i?' · הצבא הגדול':''}</div></div><span class="vp" dir="ltr">${vp(S,i,own)} / ${S.target}</span></div>`}).join('')+`<p class="note" style="margin:6px 0 0">בחפיסה: ${S.deck.length} קלפי פיתוח${S.fr?' · שודד ידידותי':''}</p>`;
   const O=S.offer,ob=$('offer');ob.hidden=!O;
-  if(O){const resp=mode==='local'||me===1-O.from,fromMe=mode==='online'&&me===O.from;
+  if(O){const pend=others(S,O.from).filter(i=>!O.dec.includes(i)),hum=pend.filter(i=>!isBot(i)),fromMe=mode==='local'?!isBot(O.from):me===O.from;
+    const resp=mode==='local'?hum:hum.filter(i=>i===me);
     ob.innerHTML=`<h3 style="font-size:20px">${esc(S.P[O.from].name)} מציע עסקה</h3><p>נותן: <b>${resList(O.give)}</b><br>מבקש: <b>${resList(O.get)}</b></p>
-    <div class="btns">${resp&&!fromMe?`<button class="b" data-a="accept">${mode==='local'?esc(S.P[1-O.from].name)+' מסכים':'מסכים'}</button><button class="b alt" data-a="decline">דחייה</button>`:''}${(mode==='local'||fromMe)?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
+    <p class="note" style="color:#3a2c00">${pend.length?'ממתינים ל: '+pend.map(i=>esc(S.P[i].name)).join(', '):''}${O.dec.length?' · דחו: '+O.dec.map(i=>esc(S.P[i].name)).join(', '):''}</p>
+    <div class="btns">${resp.map(i=>`<button class="b" data-acc="${i}">${mode==='local'&&N(S)>2||mode==='local'&&hum.length>1?esc(S.P[i].name)+' מסכים':'מסכים'}</button><button class="b alt" data-dec="${i}">${mode==='local'&&(N(S)>2)?esc(S.P[i].name)+' דוחה':'דחייה'}</button>`).join('')}${fromMe?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
   $('log').innerHTML=S.log.map(l=>`<li>${esc(l)}</li>`).join('');
   $('codeTag').hidden=mode!=='online';$('codeTag').textContent='קוד: '+code;
-  if(S.phase==='over'&&!render.shown){render.shown=true;setTimeout(()=>{openDlg(`<h2>${esc(S.P[S.winner].name)} ניצח!</h2><p>${S.P.map((q,i)=>`${esc(q.name)}: ${vp(S,i)} נקודות`).join(' · ')}</p><div class="row2"><button class="b" id="again">משחק חדש</button><button class="b alt" id="x">לסגור</button></div>`);$('again').onclick=menu;$('x').onclick=closeDlg},700)}
+  if(S.phase==='over'&&!render.shown){render.shown=true;setTimeout(()=>{openDlg(`<h2>${esc(S.P[S.winner].name)} ניצח!</h2><p>${S.P.map((q,i)=>`${esc(q.name)}: ${vp(S,i,true)} נקודות`).join(' · ')}</p><div class="row2"><button class="b" id="again">משחק חדש</button><button class="b alt" id="x">לסגור</button></div>`);$('again').onclick=menu;$('x').onclick=closeDlg},700)}
   if(S.phase!=='over')render.shown=false}
 document.querySelector('.side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.b){build=build===b.dataset.b?null:b.dataset.b;render();return}
   if(b.dataset.play){const c=+b.dataset.play;if(c===3||c===4)pickDlg(c);else doAct({t:'dev',c});return}
+  if(b.dataset.acc){doAct({t:'accept'},+b.dataset.acc);return}if(b.dataset.dec){doAct({t:'decline'},+b.dataset.dec);return}
   const a=b.dataset.a;if(!a)return;if(a==='bank')bankDlg();else if(a==='trade')tradeDlg();else doAct({t:a})});
 
 // ---------- dialogs ----------
@@ -311,6 +401,8 @@ function openDlg(h){$('dlg').innerHTML=h;$('ov').classList.add('on');const f=$('
 function closeDlg(){$('ov').classList.remove('on')}
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov'&&S)closeDlg()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S)closeDlg()});
+function victimDlg(h,vs){openDlg(`<h2>ממי לגנוב?</h2><p>בחרו שחקן שיש לו יישוב או עיר על המשושה.</p><div class="row2">${vs.map(i=>`<button class="b" data-v="${i}" style="background:${PC[i]};color:${PC[i]==='#f4f1e8'?'#111':'#fff'}">${esc(S.P[i].name)} (${tot(S.P[i])} קלפים)</button>`).join('')}</div><div class="row2"><button class="b alt" id="x">ביטול</button></div>`);
+  $('dlg').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{closeDlg();doAct({t:'robber',h,v:+b.dataset.v})});$('x').onclick=closeDlg}
 function bankDlg(){const p=S.turn,P=S.P[p];let g=-1,w=-1;const rt=[0,1,2,3,4].map(i=>rate(S,p,i));
   const draw=()=>{openDlg(`<h2>בנק ונמלים</h2><p>בלי נמל: 4 קלפים מאותו סוג תמורת 1. נמל 3:1 — כל סוג ב-3. נמל 2:1 — הסוג שלו ב-2. הנמלים נקבעים לפי יישובים וערים שלכם על החוף.</p><label>נותנים</label><div class="pick" id="pg">${RES.map((r,i)=>`<button data-i="${i}" style="background:${RCOL[i]}" aria-pressed="${g===i}" ${P.res[i]<rt[i]?'disabled':''}>${r}<br>${rt[i]} מתוך ${P.res[i]}</button>`).join('')}</div>
    <label>מקבלים 1</label><div class="pick" id="pw">${RES.map((r,i)=>`<button data-i="${i}" style="background:${RCOL[i]}" aria-pressed="${w===i}" ${i===g?'disabled':''}>${r}</button>`).join('')}</div>
@@ -318,7 +410,7 @@ function bankDlg(){const p=S.turn,P=S.P[p];let g=-1,w=-1;const rt=[0,1,2,3,4].ma
    $('pg').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){g=+b.dataset.i;if(w===g)w=-1;draw()}};$('pw').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){w=+b.dataset.i;draw()}};
    $('ok').onclick=()=>{closeDlg();doAct({t:'bank',g,w})};$('x').onclick=closeDlg};draw()}
 function pickDlg(c){const two=c===3;let sel=[];
-  const draw=()=>{openDlg(`<h2>${DEV[c].n}</h2><p>${two?'בחרו 2 משאבים (אפשר את אותו סוג פעמיים).':'בחרו משאב — היריב ייתן לכם את כל הקלפים שלו מהסוג הזה.'}</p>
+  const draw=()=>{openDlg(`<h2>${DEV[c].n}</h2><p>${two?'בחרו 2 משאבים (אפשר את אותו סוג פעמיים).':'בחרו משאב — כל שאר השחקנים ייתנו לכם את כל הקלפים שלהם מהסוג הזה.'}</p>
    <div class="pick" id="pk">${RES.map((r,i)=>`<button data-i="${i}" style="background:${RCOL[i]}" aria-pressed="${sel.includes(i)}">${r}${sel.filter(x=>x===i).length>1?' ×2':''}</button>`).join('')}</div>
    ${two?`<p class="note">נבחרו: ${sel.map(i=>RES[i]).join(' + ')||'—'}</p>`:''}
    <div class="row2"><button class="b" id="ok" ${sel.length===(two?2:1)?'':'disabled'}>שחק את הקלף</button><button class="b alt" id="clr">${two?'נקה':'ביטול'}</button></div>`);
@@ -326,7 +418,7 @@ function pickDlg(c){const two=c===3;let sel=[];
    $('clr').onclick=()=>{if(two&&sel.length){sel=[];draw()}else closeDlg()};
    $('ok').onclick=()=>{closeDlg();doAct(two?{t:'dev',c,r:sel[0],s:sel[1]}:{t:'dev',c,r:sel[0]})}};draw()}
 function tradeDlg(){const P=S.P[S.turn],give=[0,0,0,0,0],get=[0,0,0,0,0];
-  const draw=()=>{openDlg(`<h2>הצעה ל${esc(S.P[1-S.turn].name)}</h2><p class="note">היריב יראה את ההצעה ויוכל להסכים או לדחות.</p>
+  const draw=()=>{openDlg(`<h2>הצעת עסקה</h2><p class="note">כל שאר השחקנים יראו את ההצעה, והראשון שמסכים סוגר את העסקה. שחקני מחשב עונים לבד.</p>
    <div class="tr"><span></span><span class="h">אני נותן</span><span class="h">אני מבקש</span></div>
    ${RES.map((r,i)=>`<div class="tr"><span class="rc" style="background:${RCOL[i]};padding:6px"><span>${r} (${P.res[i]})</span></span>
    <div class="st"><button data-s="g${i}-" aria-label="פחות">−</button><b>${give[i]}</b><button data-s="g${i}+" aria-label="עוד">+</button></div>
@@ -336,41 +428,59 @@ function tradeDlg(){const P=S.P[S.turn],give=[0,0,0,0,0],get=[0,0,0,0,0];
      if(d==='+'){if(s==='g'&&arr[k]>=P.res[k])return;if(arr[k]<9)arr[k]++}else if(arr[k]>0)arr[k]--;const o=s==='g'?get:give;if(o[k]&&arr[k])o[k]=0;draw();$('dlg').querySelector(`[data-s="${b.dataset.s}"]`)?.focus()});
    $('ok').onclick=()=>{closeDlg();doAct({t:'offer',give:[...give],get:[...get]})};$('x').onclick=closeDlg};draw()}
 
+let rows=store.get('isle-rows')||[{name:'שחקן 1',bot:false},{name:'מחשב 1',bot:true}];
 function menu(){let tab=(mode==='online'||lan)?'on':'loc';const saved=store.get('isle-local');
-  const draw=()=>{openDlg(`<h2>אי הסוחרים</h2><p>משחק מסחר והתיישבות לשניים. אוספים משאבים מהאי, בונים דרכים, יישובים וערים, סוחרים בנמלים ומשחקים קלפי פיתוח — ראשון ל-10 נקודות מנצח.</p>
+  const draw=()=>{openDlg(`<h2>אי הסוחרים</h2><p>משחק מסחר והתיישבות ל-2 עד 4 שחקנים, אנשים או מחשב. ראשון ל-10 נקודות מנצח.</p>
    <div class="seg"><button id="sl" aria-pressed="${tab==='loc'}">על מכשיר אחד</button><button id="so" aria-pressed="${tab==='on'}">${lan?'שני מכשירים':'אונליין עם חבר'}</button></div>
-   ${tab==='loc'?`<label for="n0">שחקן אדום</label><input id="n0" value="שחקן 1" maxlength="16"><label for="n1">שחקן כחול</label><input id="n1" value="שחקן 2" maxlength="16">
+   ${tab==='loc'?`<label>שחקנים</label><div id="rows">${rows.map((r,i)=>`<div class="prow">${chip(i)}<input data-n="${i}" value="${esc(r.name)}" maxlength="16" aria-label="שם שחקן ${i+1}"><button class="tg" data-t="${i}" aria-pressed="${r.bot}">${r.bot?'מחשב':'אדם'}</button>${rows.length>2?`<button class="rm" data-r="${i}" aria-label="הסר">✕</button>`:''}</div>`).join('')}</div>
+     ${rows.length<4?'<button class="b alt" id="add" style="margin-top:6px;width:100%">+ הוסף שחקן</button>':''}
      <label for="tg">נקודות לניצחון</label><select id="tg"><option value="10">10 (משחק מלא)</option><option value="8">8 (משחק קצר)</option></select>
+     <label class="chk"><input type="checkbox" id="fr" checked> שודד ידידותי — השודד זז רק כשלכל השחקנים יש 3 נקודות</label>
      <div class="row2"><button class="b" id="go">התחל משחק</button>${saved&&saved.phase!=='over'?'<button class="b alt" id="cont">המשך משחק שמור</button>':''}</div>
-     <p class="note">מעבירים את הטלפון ביניכם בכל תור.</p>`
+     <p class="note">שחקן "אדם" — מעבירים אליו את הטלפון בתורו. שחקן "מחשב" משחק לבד.</p>`
    :`<label for="nm">השם שלך</label><input id="nm" maxlength="16" value="${esc(store.get('isle-name')||'')}" placeholder="למשל עומר">
+     <label for="nb">שחקני מחשב (בנוסף לשניכם)</label><select id="nb"><option value="0">בלי</option><option value="1">1</option><option value="2">2</option></select>
+     <label class="chk"><input type="checkbox" id="fr" checked> שודד ידידותי — השודד זז רק כשלכל השחקנים יש 3 נקודות</label>
      <div class="row2"><button class="b" id="mk" ${db?'':'disabled'}>צור משחק חדש</button></div>
      <label for="cd">או הצטרפות עם קוד</label><input id="cd" class="cd" maxlength="4" placeholder="ABCD"><div class="row2"><button class="b" id="jn" ${db?'':'disabled'}>הצטרף</button></div>
-     <p class="err" id="er"></p><p class="note">${lan?'המכשיר המארח (האנדרואיד) יוצר את המשחק, והמכשיר השני מצטרף עם הקוד. שניהם צריכים להיות מחוברים לרשת ה-Wi‑Fi של המארח.':db?'שני השחקנים צריכים לפתוח את הדף הזה כשהם מחוברים לחשבון Claude, והחבר צריך הרשאת עריכה לדף.':'משחק אונליין זמין רק כשהדף פתוח בחשבון Claude עם הרשאה לשמור נתונים. אפשר בינתיים לשחק על מכשיר אחד.'}</p>`}
+     <div class="err" id="er"></div><p class="note">${lan?'המכשיר המארח (האנדרואיד) יוצר את המשחק ומריץ את שחקני המחשב. המכשיר השני מצטרף עם הקוד. שניהם צריכים להיות מחוברים לרשת ה-Wi‑Fi של המארח.':db?'שני השחקנים צריכים לפתוח את הדף הזה כשהם מחוברים לחשבון Claude, והחבר צריך הרשאת עריכה לדף. שחקני המחשב רצים אצל מי שיצר את המשחק.':'משחק אונליין זמין רק כשהדף פתוח בחשבון Claude עם הרשאה לשמור נתונים. אפשר בינתיים לשחק על מכשיר אחד.'}</p>`}
+   ${mode==='online'?'<div class="row2"><button class="b alt" id="rs">סנכרון מחדש עם המשחק</button></div>':''}
    ${S?'<div class="row2"><button class="b alt" id="x">חזרה למשחק</button></div>':''}`);
-   $('sl').onclick=()=>{tab='loc';draw()};$('so').onclick=()=>{tab='on';draw()};if($('x'))$('x').onclick=closeDlg;
-   if(tab==='loc'){$('go').onclick=()=>{stopOnline();mode='local';S=newGame($('n0').value.trim()||'שחקן 1',$('n1').value.trim()||'שחקן 2',false,+$('tg').value);build=null;store.set('isle-local',S);closeDlg();render()};
+   $('sl').onclick=()=>{tab='loc';draw()};$('so').onclick=()=>{tab='on';draw()};if($('x'))$('x').onclick=closeDlg;if($('rs'))$('rs').onclick=async()=>{closeDlg();await resync();toast('הלוח סונכרן')};
+   if(tab==='loc'){
+     $('rows').oninput=e=>{const i=e.target.dataset.n;if(i!=null)rows[+i].name=e.target.value};
+     $('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t!=null){const r=rows[+b.dataset.t];r.bot=!r.bot;if(/^(שחקן|מחשב) \d$/.test(r.name))r.name=(r.bot?'מחשב ':'שחקן ')+(+b.dataset.t+1)}else if(b.dataset.r!=null)rows.splice(+b.dataset.r,1);draw()};
+     if($('add'))$('add').onclick=()=>{rows.push({name:'מחשב '+(rows.filter(r=>r.bot).length+1),bot:true});draw()};
+     $('go').onclick=()=>{if(rows.every(r=>r.bot)){toast('צריך לפחות שחקן אנושי אחד');return}stopOnline();mode='local';store.set('isle-rows',rows);
+       S=newGame(rows.map((r,i)=>({name:r.name.trim()||`שחקן ${i+1}`,bot:r.bot})),false,+$('tg').value,$('fr').checked);build=null;lastHuman=rows.findIndex(r=>!r.bot);store.set('isle-local',S);closeDlg();render()};
      if($('cont'))$('cont').onclick=()=>{stopOnline();mode='local';S=fix(saved);build=null;closeDlg();render()}}
    else{const nm=()=>{const v=$('nm').value.trim();if(!v){$('er').textContent='כתבו שם';return null}store.set('isle-name',v);return v};
-     $('mk').onclick=async()=>{const n=nm();if(!n)return;const c=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');const G=newGame(n,'ממתין…',true,10);G.seat=[token,null];
+     $('mk').onclick=async()=>{const n=nm();if(!n)return;const c=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');const nb=+$('nb').value;
+       const G=newGame([{name:n},{name:'ממתין…'},...Array.from({length:nb},(_,k)=>({name:'מחשב '+(k+1),bot:true}))],true,10,$('fr').checked);G.seat[0]=token;
        try{$('mk').disabled=true;await db.doc('games/'+c).set({s:G,rev:1});closeDlg();goOnline(c,0)}catch(e){$('er').textContent='לא הצלחנו ליצור משחק. ייתכן שאין הרשאת כתיבה לדף.';$('mk').disabled=false}};
      $('jn').onclick=async()=>{const n=nm();if(!n)return;const c=$('cd').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){$('er').textContent='הקוד הוא 4 אותיות';return}
        try{$('jn').disabled=true;const snap=await db.doc('games/'+c).get();if(!snap.exists){$('er').textContent='לא נמצא משחק עם הקוד הזה';$('jn').disabled=false;return}
          const d=snap.data(),G=fix(d.s);let seat=G.seat.indexOf(token);
-         if(seat<0){if(G.seat[1]){$('er').textContent='המשחק כבר מלא';$('jn').disabled=false;return}seat=1;G.seat[1]=token;G.P[1].name=n;G.phase='setup';G.log.unshift(`${n} הצטרף — ${G.P[0].name} מתחיל`);await db.doc('games/'+c).set({s:G,rev:(d.rev||0)+1})}
-         closeDlg();goOnline(c,seat)}catch(e){$('er').textContent='ההצטרפות נכשלה. ייתכן שאין לך הרשאת עריכה לדף.';$('jn').disabled=false}}}};
+         if(seat<0){seat=G.seat.indexOf(null);
+           if(seat<0){// game is full: this device may have lost its place (new network address) — let it take its seat back
+             const hs=G.P.map((q,i)=>i).filter(i=>!G.P[i].bot);$('jn').disabled=false;
+             $('er').innerHTML=`המשחק מלא. אם אתם שחקן במשחק הזה והמכשיר "שכח" אתכם, בחרו מי אתם:<div class="row2">${hs.map(i=>`<button class="b" data-cl="${i}">אני ${esc(G.P[i].name)}</button>`).join('')}</div>`;
+             $('er').querySelectorAll('[data-cl]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.cl;try{const s2=await db.doc('games/'+c).get();const d2=s2.data(),G2=fix(d2.s);G2.seat[i]=token;await db.doc('games/'+c).set({s:G2,rev:(d2.rev||0)+1});closeDlg();goOnline(c,i)}catch(e){$('er').textContent='לא הצלחנו — נסו שוב'}});return}
+           G.seat[seat]=token;G.P[seat].name=n;G.log.unshift(`${n} הצטרף`);if(!G.seat.includes(null)&&G.phase==='wait'){G.phase='setup';G.log.unshift(`כולם כאן — ${G.P[0].name} מתחיל`)}
+           await db.doc('games/'+c).set({s:G,rev:(d.rev||0)+1})}
+         closeDlg();goOnline(c,seat)}catch(e){$('er').textContent='ההצטרפות נכשלה. בדקו חיבור ונסו שוב.';$('jn').disabled=false}}}};
   draw()}
-function stopOnline(){if(unsub){unsub();unsub=null}clearTimeout(loadTimer)}
+function stopOnline(){if(unsub){unsub();unsub=null}clearTimeout(loadTimer);clearTimeout(botTimer)}
 function goOnline(c,seat){stopOnline();mode='online';code=c;me=seat;build=null;gdoc=db.doc('games/'+c);store.set('isle-online',{c,seat});
   loadTimer=setTimeout(()=>toast('אין חיבור לשרת כרגע — הנתונים עלולים להיות לא עדכניים'),10000);
-  unsub=gdoc.onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(loadTimer);if(!snap.exists)return;const d=snap.data();if(busy&&d.rev<rev)return;rev=d.rev||0;S=fix(d.s);render()},
+  unsub=gdoc.onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(loadTimer);if(!snap.exists)return;const d=snap.data();if(busy&&(d.rev||0)<rev)return;rev=d.rev||0;S=fix(d.s);render()},
     err=>{clearTimeout(loadTimer);toast('החיבור למשחק נותק')})}
 $('menuBtn').onclick=menu;
 
 // ---------- boot ----------
 const saved=store.get('isle-local');
-if(saved&&saved.phase!=='over'){S=fix(saved);render()}else{S=newGame('שחקן 1','שחקן 2',false,10);render();menu()}
-(async()=>{if(/^https?:$/.test(location.protocol)){try{const r=await fetch('/api/ping',{cache:'no-store'});if(r.ok&&(await r.text()).trim()==='isle-ok'){lan=true;db=lanDb}}catch(e){}}
+if(saved&&saved.phase!=='over'){S=fix(saved);lastHuman=Math.max(0,S.P.findIndex(q=>!q.bot));render()}else{S=newGame([{name:'שחקן 1'},{name:'מחשב 1',bot:true}],false,10,true);S.phase='wait';render();menu()}
+(async()=>{if(/^https?:$/.test(location.protocol)){try{const r=await tfetch('/api/ping',null,4000);if(r.ok&&(await r.text()).trim()==='isle-ok'){lan=true;db=lanDb}}catch(e){}}
   if(!db){try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}}
   const o=store.get('isle-online');if(db&&o&&/^[A-Z]{4}$/.test(o.c)){try{const s=await db.doc('games/'+o.c).get();if(s.exists&&s.data().s.phase!=='over'&&s.data().s.seat.indexOf(token)===o.seat){closeDlg();goOnline(o.c,o.seat);toast('חזרתם למשחק '+o.c)}}catch(e){}}
   if(lan&&mode!=='online')menu();else if($('ov').classList.contains('on')&&$('so'))menu()})();
