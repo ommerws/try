@@ -120,6 +120,11 @@ h1,h2,h3{font-family:"Secular One",Heebo,sans-serif;font-weight:400;line-height:
 .chk input{width:22px!important;min-height:22px!important;height:22px;flex:none;margin-top:2px}
 .pl.now{background:rgba(242,179,61,.2);border-radius:10px;margin-inline:-8px;padding-inline:8px}
 .tag{font-style:normal;font-size:12px;background:var(--line);border-radius:6px;padding:1px 6px;color:var(--mut)}
+.mh{display:flex;gap:4px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+.mh i{font-style:normal;border-radius:6px;padding:2px 6px;font-size:12px;color:#1d1d1b;white-space:nowrap}
+.oh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
+.offer .oh{border-color:rgba(0,0,0,.15)}
+.offer .b:disabled{opacity:.45}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#fff;color:#111;font-weight:700;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .toast.on{opacity:1}
 </style>
@@ -354,6 +359,8 @@ svg.addEventListener('click',e=>{const g=e.target.closest('.hot');if(!g)return;
 // ---------- side panel ----------
 const costHtml=c=>c.map((n,i)=>n?Array(n).fill(`<i class="dot" style="background:${RCOL[i]}"></i>`).join(''):'').join('');
 const chip=i=>`<span class="chip" style="background:${PC[i]}"></span>`;
+const miniHand=q=>`<span class="mh">${q.res.map((c,i)=>`<i style="background:${RCOL[i]}"><b>${c}</b> ${RES[i]}</i>`).join('')}</span>`;
+const handsHtml=ids=>ids.map(i=>`<div class="oh">${chip(i)}<b>${esc(S.P[i].name)}</b>${miniHand(S.P[i])}</div>`).join('');
 function renderSide(){
   const p=S.turn,P=S.P[p],mine=myTurn();if(!isBot(p))lastHuman=p;
   $('tChip').style.background=S.phase==='over'?PC[S.winner]:PC[p];
@@ -385,7 +392,8 @@ function renderSide(){
     const resp=mode==='local'?hum:hum.filter(i=>i===me);
     ob.innerHTML=`<h3 style="font-size:20px">${esc(S.P[O.from].name)} מציע עסקה</h3><p>נותן: <b>${resList(O.give)}</b><br>מבקש: <b>${resList(O.get)}</b></p>
     <p class="note" style="color:#3a2c00">${pend.length?'ממתינים ל: '+pend.map(i=>esc(S.P[i].name)).join(', '):''}${O.dec.length?' · דחו: '+O.dec.map(i=>esc(S.P[i].name)).join(', '):''}</p>
-    <div class="btns">${resp.map(i=>`<button class="b" data-acc="${i}">${mode==='local'&&N(S)>2||mode==='local'&&hum.length>1?esc(S.P[i].name)+' מסכים':'מסכים'}</button><button class="b alt" data-dec="${i}">${mode==='local'&&(N(S)>2)?esc(S.P[i].name)+' דוחה':'דחייה'}</button>`).join('')}${fromMe?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
+    ${mode==='local'&&resp.length?handsHtml(resp):''}
+    <div class="btns">${resp.map(i=>`<button class="b" data-acc="${i}" ${O.get.some((c,k)=>S.P[i].res[k]<c)?'disabled title="אין מספיק קלפים"':''}>${mode==='local'&&N(S)>2||mode==='local'&&hum.length>1?esc(S.P[i].name)+' מסכים':'מסכים'}</button><button class="b alt" data-dec="${i}">${mode==='local'&&(N(S)>2)?esc(S.P[i].name)+' דוחה':'דחייה'}</button>`).join('')}${fromMe?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
   $('log').innerHTML=S.log.map(l=>`<li>${esc(l)}</li>`).join('');
   $('codeTag').hidden=mode!=='online';$('codeTag').textContent='קוד: '+code;
   if(S.phase==='over'&&!render.shown){render.shown=true;setTimeout(()=>{openDlg(`<h2>${esc(S.P[S.winner].name)} ניצח!</h2><p>${S.P.map((q,i)=>`${esc(q.name)}: ${vp(S,i,true)} נקודות`).join(' · ')}</p><div class="row2"><button class="b" id="again">משחק חדש</button><button class="b alt" id="x">לסגור</button></div>`);$('again').onclick=menu;$('x').onclick=closeDlg},700)}
@@ -419,6 +427,7 @@ function pickDlg(c){const two=c===3;let sel=[];
    $('ok').onclick=()=>{closeDlg();doAct(two?{t:'dev',c,r:sel[0],s:sel[1]}:{t:'dev',c,r:sel[0]})}};draw()}
 function tradeDlg(){const P=S.P[S.turn],give=[0,0,0,0,0],get=[0,0,0,0,0];
   const draw=()=>{openDlg(`<h2>הצעת עסקה</h2><p class="note">כל שאר השחקנים יראו את ההצעה, והראשון שמסכים סוגר את העסקה. שחקני מחשב עונים לבד.</p>
+   ${mode==='local'?`<label>מה יש לשאר השחקנים</label>${handsHtml(others(S,S.turn))}`:`<p class="note">${others(S,S.turn).map(i=>`${esc(S.P[i].name)}: ${tot(S.P[i])} קלפים`).join(' · ')}</p>`}
    <div class="tr"><span></span><span class="h">אני נותן</span><span class="h">אני מבקש</span></div>
    ${RES.map((r,i)=>`<div class="tr"><span class="rc" style="background:${RCOL[i]};padding:6px"><span>${r} (${P.res[i]})</span></span>
    <div class="st"><button data-s="g${i}-" aria-label="פחות">−</button><b>${give[i]}</b><button data-s="g${i}+" aria-label="עוד">+</button></div>
