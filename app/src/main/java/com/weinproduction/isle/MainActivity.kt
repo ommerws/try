@@ -88,7 +88,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(4))
         }
         bar.addView(TextView(this).apply {
-            text = "אי הסוחרים · מכשיר מארח"
+            text = "אי הסוחרים · מארח · גרסה " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" })
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.DEFAULT_BOLD

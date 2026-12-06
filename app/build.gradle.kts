@@ -9,13 +9,22 @@ android {
         applicationId = "com.weinproduction.isle"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
+    }
+    // one fixed key for every build, so a new APK installs over the old one
+    signingConfigs {
+        create("isle") {
+            storeFile = file("isle.jks")
+            storePassword = "merchants-isle"
+            keyAlias = "isle"
+            keyPassword = "merchants-isle"
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("isle")
         }
     }
     compileOptions {
