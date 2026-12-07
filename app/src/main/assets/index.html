@@ -120,6 +120,11 @@ h1,h2,h3{font-family:"Secular One",Heebo,sans-serif;font-weight:400;line-height:
 .hbx{font-size:13px;color:var(--mut);white-space:nowrap}
 @media(max-width:600px){.handbar{position:sticky;top:0;z-index:5;padding:6px 8px;gap:6px}.hres{min-width:0;flex-basis:100%}.hbx{margin-inline-start:auto}}
 .fin{display:grid;gap:8px;margin:10px 0}.fr{display:flex;gap:10px;align-items:flex-start}.fr .chip{margin-top:4px}
+.tos{display:flex;gap:6px;flex-wrap:wrap}
+.tos button{display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:10px;min-height:44px;padding:6px 12px;background:none;color:var(--ink);font-weight:600}
+.tos button[aria-pressed=true]{border-color:var(--ink);background:var(--line)}
+.peek{margin:10px 0}.peek summary{cursor:pointer;font-weight:600;min-height:32px}
+.bids{display:grid;gap:6px;margin:8px 0}.bid{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.55);border-radius:10px;padding:6px 8px}.bid>span:not(.chip){flex:1}.bid .b{flex:none;min-height:40px}
 .prow{display:flex;gap:6px;align-items:center;margin:6px 0}
 .prow input{flex:1}
 .prow .tg{min-width:76px;min-height:46px;border:0;border-radius:10px;background:var(--line);color:var(--ink);font-weight:600}
@@ -186,7 +191,7 @@ function fix(S){S=clone(S);if(!S.ports)S.ports=shuffle([-1,-1,-1,-1,0,1,2,3,4]);
   S.P.forEach(p=>{p.res=p.res||[0,0,0,0,0];p.dev=p.dev||[0,0,0,0,0];p.nd=p.nd||[0,0,0,0,0];p.kn=p.kn||0;p.bot=!!p.bot});
   if(!S.seat||S.seat.length!==S.P.length)S.seat=S.P.map((p,i)=>(S.seat&&S.seat[i])||(p.bot?'bot':null));
   if(!Array.isArray(S.L)||S.L.length!==S.P.length)S.L=S.P.map(()=>0);
-  if(S.offer&&!Array.isArray(S.offer.dec))S.offer.dec=[];
+  if(S.offer){if(!Array.isArray(S.offer.dec))S.offer.dec=[];if(!Array.isArray(S.offer.to))S.offer.to=others(S,S.offer.from);if(!S.offer.bids)S.offer.bids={};S.offer.open=!!S.offer.open}
   if(S.la==null)S.la=-1;S.played=!!S.played;S.rb=S.rb||0;S.afterRob=S.afterRob||null;S.tc=S.tc||0;S.fr=!!S.fr;S.ln=S.ln||S.log.length;if(!S.disc)S.disc=null;return S}
 const rate=(S,p,i)=>{let r=4;PORTPOS.forEach((q,k)=>{const e=E[q.e];if([e.a,e.b].some(v=>S.vb[v]&&S.vb[v][0]===p)){const t=S.ports[k];if(t===-1)r=Math.min(r,3);else if(t===i)r=2}});return r};
 const devCount=p=>p.dev.reduce((a,b)=>a+b,0)+p.nd.reduce((a,b)=>a+b,0);
@@ -210,8 +215,15 @@ function win(S,p){if(S.phase!=='over'&&vp(S,p,true)>=S.target){S.phase='over';S.
 function steal(S,me,o){const O=S.P[o],pool=[];O.res.forEach((c,i)=>{for(let j=0;j<c;j++)pool.push(i)});if(!pool.length)return'';const i=pool[rnd(pool.length)];O.res[i]--;S.P[me].res[i]++;return` וגנב ${RES[i]} מ${O.name}`}
 function act(S,me,a){
   const P=S.P[me],nm=P.name;
-  if(a.t==='accept'||a.t==='decline'){const o=S.offer;if(!o||o.from===me||o.dec.includes(me))return'אין הצעה';
-    if(a.t==='decline'){o.dec.push(me);lg(S,`${nm} דחה את ההצעה`);if(others(S,o.from).every(i=>o.dec.includes(i)))S.offer=null;return''}
+  if(a.t==='take'){const o=S.offer;if(!o||o.from!==me||!o.open)return'אין הצעה';const bid=o.bids&&o.bids[a.p];if(!bid)return'אין הצעה מהשחקן הזה';
+    const B=S.P[a.p];if(o.give.some((c,i)=>P.res[i]<c))return'כבר אין לך את מה שהצעת';if(bid.some((c,i)=>B.res[i]<c))return'לשחקן כבר אין את מה שהציע';
+    o.give.forEach((c,i)=>{P.res[i]-=c;B.res[i]+=c});bid.forEach((c,i)=>{B.res[i]-=c;P.res[i]+=c});lg(S,`עסקה: ${nm} נתן ל${B.name} ${resList(o.give)} וקיבל ${resList(bid)}`);S.offer=null;return''}
+  if(a.t==='bid'){const o=S.offer;if(!o||!o.open||o.from===me||!o.to.includes(me))return'אין הצעה';const c=a.cards;
+    if(!Array.isArray(c)||c.length!==5||c.some((x,i)=>!Number.isInteger(x)||x<0||x>P.res[i])||!c.some(Boolean))return'בחרו מה אתם נותנים בתמורה';
+    o.bids=o.bids||{};o.bids[me]=c;o.dec=o.dec.filter(i=>i!==me);lg(S,`${nm} מציע בתמורה ${resList(c)}`);return''}
+  if(a.t==='accept'||a.t==='decline'){const o=S.offer;if(!o||o.from===me||!o.to.includes(me)||o.dec.includes(me))return'אין הצעה';
+    if(a.t==='decline'){o.dec.push(me);if(o.bids)delete o.bids[me];lg(S,`${nm} ${o.open?'לא מעוניין':'דחה את ההצעה'}`);if(o.to.every(i=>o.dec.includes(i))){S.offer=null;lg(S,'אף אחד לא הסכים להצעה')}return''}
+    if(o.open)return'בהצעה פתוחה מציעים תמורה';
     const F=S.P[o.from];if(o.get.some((c,i)=>P.res[i]<c))return'אין לך מספיק קלפים';if(o.give.some((c,i)=>F.res[i]<c))return'למציע כבר אין מספיק';
     o.give.forEach((c,i)=>{F.res[i]-=c;P.res[i]+=c});o.get.forEach((c,i)=>{P.res[i]-=c;F.res[i]+=c});lg(S,`עסקה: ${F.name} נתן ל${nm} ${resList(o.give)} וקיבל ${resList(o.get)}`);S.offer=null;return''}
   if(a.t==='discard'){if(S.phase!=='discard'||!S.disc||S.disc[me]==null)return'אין צורך לזרוק';const k=S.disc[me],c=a.cards;
@@ -255,8 +267,12 @@ function act(S,me,a){
   if(a.t==='buy'){if(S.offer)return'יש הצעה פתוחה';if(!S.deck.length)return'נגמרו קלפי הפיתוח';if(COST.d.some((x,i)=>P.res[i]<x))return'אין מספיק משאבים';
     COST.d.forEach((x,i)=>P.res[i]-=x);const c=S.deck.pop();if(c===1)P.dev[1]++;else P.nd[c]++;lg(S,`${nm} קנה קלף פיתוח`);win(S,me);return''}
   if(a.t==='bank'){if(S.offer)return'יש הצעה פתוחה';if(!(a.g>=0&&a.g<5&&a.w>=0&&a.w<5))return'?';const r=rate(S,me,a.g);if(P.res[a.g]<r||a.g===a.w)return`צריך ${r} קלפים מאותו סוג`;P.res[a.g]-=r;P.res[a.w]++;S.tc++;lg(S,`${nm} החליף ${r} ${RES[a.g]} ב-1 ${RES[a.w]}`);return''}
-  if(a.t==='offer'){const ok=x=>Array.isArray(x)&&x.length===5&&x.every(n=>Number.isInteger(n)&&n>=0);if(!ok(a.give)||!ok(a.get)||!a.give.some(Boolean)||!a.get.some(Boolean))return'בחרו מה נותנים ומה מבקשים';
-    if(S.offer)return'יש כבר הצעה פתוחה';if(a.give.some((c,i)=>P.res[i]<c))return'אין לך את מה שאתה מציע';S.offer={from:me,give:a.give,get:a.get,dec:[]};lg(S,`${nm} הציע עסקה: נותן ${resList(a.give)}, מבקש ${resList(a.get)}`);return''}
+  if(a.t==='offer'){const ok=x=>Array.isArray(x)&&x.length===5&&x.every(n=>Number.isInteger(n)&&n>=0),open=!!a.open,get=open?[0,0,0,0,0]:a.get;
+    if(!ok(a.give)||!ok(get)||!a.give.some(Boolean)||(!open&&!get.some(Boolean)))return open?'בחרו מה אתם מציעים':'בחרו מה נותנים ומה מבקשים';
+    const to=(Array.isArray(a.to)&&a.to.length?a.to:others(S,me)).filter((i,k,arr)=>Number.isInteger(i)&&i>=0&&i<N(S)&&i!==me&&arr.indexOf(i)===k);if(!to.length)return'בחרו למי להציע';
+    if(S.offer)return'יש כבר הצעה פתוחה';if(a.give.some((c,i)=>P.res[i]<c))return'אין לך את מה שאתה מציע';
+    S.offer={from:me,give:a.give,get,dec:[],to,open,bids:{}};const who=to.length===others(S,me).length?'לכולם':'ל'+to.map(i=>S.P[i].name).join(' ול');
+    lg(S,open?`${nm} מציע ${resList(a.give)} ${who} — מה תיתנו בתמורה?`:`${nm} הציע עסקה ${who}: נותן ${resList(a.give)}, מבקש ${resList(get)}`);return''}
   if(a.t==='cancel'){S.offer=null;return''}
   if(a.t==='end'){if(S.offer)return'יש הצעה פתוחה';P.nd.forEach((n,i)=>P.dev[i]+=n);P.nd=[0,0,0,0,0];S.played=false;S.rb=0;S.tc=0;S.turn=(me+1)%N(S);S.phase='roll';lg(S,`${nm} סיים את התור`);return''}
   return'?'}
@@ -279,7 +295,12 @@ function anyRoad(S,p){return E.findIndex((_,e)=>canRoad(S,p,e,false))}
 function needFor(S,p){const P=S.P[p];if(cnt(S,p,'s')>0&&cnt(S,p,'c')<4)return COST.c;if(cnt(S,p,'s')<5&&bestSettle(S,p,false)>=0)return COST.s;if(cnt(S,p,'s')<5&&cnt(S,p,'r')<15)return[1,1,1,1,0];return COST.d}
 function botRobber(S,p){let best=-1,bs=-1e9;S.hx.forEach((x,h)=>{if(h===S.rob)return;let s=0;HX[h].v.forEach(v=>{const o=S.vb[v];if(!o)return;const w=(o[1]==='c'?2:1)*pips(x.n);s+=o[0]===p?-3*w:w*(1+vp(S,o[0])/6)+(tot(S.P[o[0]])>0?1:0)});if(s>bs){bs=s;best=h}});
   const vs=victims(S,p,best);const v=vs.sort((a,b)=>vp(S,b)-vp(S,a)||tot(S.P[b])-tot(S.P[a]))[0];return{t:'robber',h:best,v:v==null?-1:v}}
-function botOffer(S,p){const o=S.offer,P=S.P[p];if(o.get.some((c,i)=>P.res[i]<c))return{t:'decline'};if(vp(S,o.from)>=S.target-2)return{t:'decline'};
+function botBid(S,p){const o=S.offer,P=S.P[p];if(vp(S,o.from)>=S.target-2)return{t:'decline'};
+  const need=needFor(S,p),miss=need.map((c,i)=>Math.max(0,c-P.res[i]));let want=0;o.give.forEach((c,i)=>{if(miss[i])want+=Math.min(c,miss[i])});if(!want)return{t:'decline'};
+  const n=o.give.reduce((a,b)=>a+b,0),left=P.res.slice(),out=[0,0,0,0,0];
+  for(let k=0;k<n;k++){let best=-1,bs=0;left.forEach((c,i)=>{const sur=c-need[i];if(c>0&&sur>bs&&!o.give[i]){bs=sur;best=i}});if(best<0)break;left[best]--;out[best]++}
+  return out.some(Boolean)?{t:'bid',cards:out}:{t:'decline'}}
+function botOffer(S,p){const o=S.offer,P=S.P[p];if(o.open)return botBid(S,p);if(o.get.some((c,i)=>P.res[i]<c))return{t:'decline'};if(vp(S,o.from)>=S.target-2)return{t:'decline'};
   const need=needFor(S,p),miss=need.map((c,i)=>Math.max(0,c-P.res[i])),val=i=>1+(miss[i]?1.5:0)-(P.res[i]-need[i]>=2?.6:0);
   let gain=0,loss=0;o.give.forEach((c,i)=>gain+=c*val(i));o.get.forEach((c,i)=>{const after=P.res[i]-c;loss+=c*(after<need[i]?2.2:val(i))});return gain-loss>.4?{t:'accept'}:{t:'decline'}}
 function botAction(S,p){const P=S.P[p],has=c=>c.every((x,i)=>P.res[i]>=x);
@@ -341,10 +362,10 @@ async function doAct(a,who){if(!S||busy)return false;if(who==null)who=mode==='lo
 // what other players did: short bubbles at the top + highlights on the board
 let marks=[];
 function bubble(t,p){const box=$('bubbles'),d=document.createElement('div');d.className='bub';if(p!=null&&PC[p]){const i=document.createElement('i');i.style.background=PC[p];d.appendChild(i)}
-  d.appendChild(document.createTextNode(t));box.appendChild(d);while(box.children.length>5)box.firstChild.remove();
+  d.appendChild(document.createTextNode(t));box.appendChild(d);while(box.children.length>6)box.firstChild.remove();
   setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),450)},3000)}
 function notify(a,b){if(!a||!b||a.hx[0].t!==b.hx[0].t||a.hx[0].n!==b.hx[0].n||a.P.length!==b.P.length)return;
-  const k=Math.min(6,(b.ln||0)-(a.ln||0));if(k>0)b.log.slice(0,k).reverse().forEach(t=>{const p=b.P.findIndex(q=>t.startsWith(q.name));bubble(t,p>=0?p:null)});
+  const k=Math.min(6,(b.ln||0)-(a.ln||0));if(k>0)b.log.slice(0,k).reverse().filter(t=>!/ הטיל |סיים את התור|המשחק התחיל|הצטרף|כולם כאן|שלב ההצבה/.test(t)).forEach(t=>{const p=b.P.findIndex(q=>t.startsWith(q.name));bubble(t,p>=0?p:null)});
   const until=Date.now()+4500,add=(k,id,p)=>marks.push({k,id,p,until});
   Object.entries(b.vb).forEach(([v,o])=>{const x=a.vb[v];if(!x||x[1]!==o[1])add('v',+v,o[0])});
   Object.entries(b.eb).forEach(([e,o])=>{if(a.eb[e]==null)add('e',+e,o)});
@@ -354,7 +375,7 @@ function notify(a,b){if(!a||!b||a.hx[0].t!==b.hx[0].t||a.hx[0].n!==b.hx[0].n||a.
 function botTick(){clearTimeout(botTimer);if(!S||!runsBots()||['wait','over'].includes(S.phase))return;
   if(S.phase==='discard'&&S.disc){const r=Object.keys(S.disc).map(Number).find(i=>isBot(i));if(r!=null)botTimer=setTimeout(async()=>{if(S.phase==='discard'&&S.disc&&S.disc[r]!=null){if(!(await doAct(botDiscard(S,r),r)))await doAct(botFallback(S,r),r)}},600);return}
   const o=S.offer;
-  if(o){const r=S.P.findIndex((q,i)=>q.bot&&i!==o.from&&!o.dec.includes(i));if(r>=0)botTimer=setTimeout(()=>{if(S.offer)doAct(botOffer(S,r),r)},900);return}
+  if(o){const r=o.to.find(i=>isBot(i)&&!o.dec.includes(i)&&!(o.open&&o.bids&&o.bids[i]));if(r>=0)botTimer=setTimeout(()=>{if(S.offer){doAct(botOffer(S,r),r).then(ok=>{if(!ok&&S.offer&&!S.offer.dec.includes(r))doAct({t:'decline'},r)})}},900);return}
   if(!isBot(S.turn))return;const p=S.turn;
   botTimer=setTimeout(async()=>{if(!S||busy||S.turn!==p||!isBot(p))return;let a;try{a=botAction(S,p)}catch(e){a=null}
     if(!a||!(await doAct(a,p)))await doAct(botFallback(S,p),p)},S.phase==='setup'?700:1100)}
@@ -430,12 +451,17 @@ function renderSide(){
   const O=S.offer,ob=$('offer');ob.hidden=!O&&S.phase!=='discard';
   if(S.phase==='discard'&&S.disc){const pend=Object.keys(S.disc).map(Number),mineP=myDiscards();
     ob.innerHTML=`<h3 style="font-size:20px">יצא 7 — זורקים קלפים</h3><p>${pend.map(i=>`${esc(S.P[i].name)}: ${S.disc[i]} קלפים`).join(' · ')}</p><div class="btns">${mineP.map(i=>`<button class="b" data-disc="${i}">${mode==='local'?esc(S.P[i].name)+' — ':''}בחירת קלפים לזריקה</button>`).join('')}</div>`}
-  if(O&&S.phase!=='discard'){const pend=others(S,O.from).filter(i=>!O.dec.includes(i)),hum=pend.filter(i=>!isBot(i)),fromMe=mode==='local'?!isBot(O.from):me===O.from;
-    const resp=mode==='local'?hum:hum.filter(i=>i===me);
-    ob.innerHTML=`<h3 style="font-size:20px">${esc(S.P[O.from].name)} מציע עסקה</h3><p>נותן: <b>${resList(O.give)}</b><br>מבקש: <b>${resList(O.get)}</b></p>
-    <p class="note" style="color:#3a2c00">${pend.length?'ממתינים ל: '+pend.map(i=>esc(S.P[i].name)).join(', '):''}${O.dec.length?' · דחו: '+O.dec.map(i=>esc(S.P[i].name)).join(', '):''}</p>
+  if(O&&S.phase!=='discard'){const bids=O.bids||{},pend=O.to.filter(i=>!O.dec.includes(i)&&!(O.open&&bids[i])),hum=pend.filter(i=>!isBot(i)),fromMe=mode==='local'?!isBot(O.from):me===O.from;
+    const resp=mode==='local'?hum:hum.filter(i=>i===me),many=mode==='local'&&N(S)>2;
+    const toTxt=O.to.length===others(S,O.from).length?'לכולם':'ל'+O.to.map(i=>esc(S.P[i].name)).join(', ');
+    ob.innerHTML=`<h3 style="font-size:20px">${esc(S.P[O.from].name)} ${O.open?'מציע':'מציע עסקה'} ${toTxt}</h3>
+    <p>נותן: <b>${resList(O.give)}</b><br>${O.open?'מבקש: <b>מה שתציעו בתמורה</b>':`מבקש: <b>${resList(O.get)}</b>`}</p>
+    ${O.open&&Object.keys(bids).length?`<div class="bids">${Object.keys(bids).map(Number).map(i=>`<div class="bid">${chip(i)}<span><b>${esc(S.P[i].name)}</b> נותן ${resList(bids[i])}</span>${fromMe?`<button class="b" data-take="${i}">קבל</button>`:''}</div>`).join('')}</div>`:''}
+    <p class="note" style="color:#3a2c00">${pend.length?'ממתינים ל: '+pend.map(i=>esc(S.P[i].name)).join(', '):(O.open&&fromMe?'בחרו הצעה או בטלו':'')}${O.dec.length?' · '+(O.open?'לא מעוניינים: ':'דחו: ')+O.dec.map(i=>esc(S.P[i].name)).join(', '):''}</p>
     ${mode==='local'&&resp.length?handsHtml(resp):''}
-    <div class="btns">${resp.map(i=>`<button class="b" data-acc="${i}" ${O.get.some((c,k)=>S.P[i].res[k]<c)?'disabled title="אין מספיק קלפים"':''}>${mode==='local'&&N(S)>2||mode==='local'&&hum.length>1?esc(S.P[i].name)+' מסכים':'מסכים'}</button><button class="b alt" data-dec="${i}">${mode==='local'&&(N(S)>2)?esc(S.P[i].name)+' דוחה':'דחייה'}</button>`).join('')}${fromMe?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
+    <div class="btns">${resp.map(i=>O.open
+      ?`<button class="b" data-bid="${i}" ${tot(S.P[i])?'':'disabled'}>${many?esc(S.P[i].name)+' — ':''}הצע בתמורה</button><button class="b alt" data-dec="${i}">${many?esc(S.P[i].name)+' — ':''}לא מעוניין</button>`
+      :`<button class="b" data-acc="${i}" ${O.get.some((c,k)=>S.P[i].res[k]<c)?'disabled title="אין מספיק קלפים"':''}>${many?esc(S.P[i].name)+' מסכים':'מסכים'}</button><button class="b alt" data-dec="${i}">${many?esc(S.P[i].name)+' דוחה':'דחייה'}</button>`).join('')}${fromMe?`<button class="b alt" data-a="cancel">ביטול ההצעה</button>`:''}</div>`}
   $('log').innerHTML=S.log.map(l=>`<li>${esc(l)}</li>`).join('');
   $('codeTag').hidden=mode!=='online';$('codeTag').textContent='קוד: '+code;
   if(S.phase==='over'&&!render.shown){render.shown=true;setTimeout(()=>{openDlg(`<h2>${esc(S.P[S.winner].name)} ניצח!</h2><div class="fin">${S.P.map((q,i)=>i).sort((a,b)=>vp(S,b,true)-vp(S,a,true)).map(i=>{const q=S.P[i],ss=cnt(S,i,'s'),cc=cnt(S,i,'c'),parts=[ss?`${ss} ${ss>1?'יישובים':'יישוב'} (${ss})`:'',cc?`${cc} ${cc>1?'ערים':'עיר'} (${cc*2})`:'',S.lr===i?'הדרך הארוכה (2)':'',S.la===i?'הצבא הגדול (2)':'',q.dev[1]?`${q.dev[1]} ${q.dev[1]>1?'קלפי':'קלף'} נקודת ניצחון (${q.dev[1]})`:''].filter(Boolean);
@@ -445,6 +471,7 @@ document.querySelector('.side').addEventListener('click',e=>{const b=e.target.cl
   if(b.dataset.b){build=build===b.dataset.b?null:b.dataset.b;render();return}
   if(b.dataset.play){const c=+b.dataset.play;if(c===3||c===4)pickDlg(c);else doAct({t:'dev',c});return}
   if(b.dataset.disc){discardDlg(+b.dataset.disc);return}
+  if(b.dataset.take){doAct({t:'take',p:+b.dataset.take});return}if(b.dataset.bid){bidDlg(+b.dataset.bid);return}
   if(b.dataset.acc){doAct({t:'accept'},+b.dataset.acc);return}if(b.dataset.dec){doAct({t:'decline'},+b.dataset.dec);return}
   const a=b.dataset.a;if(!a)return;if(a==='bank')bankDlg();else if(a==='trade')tradeDlg();else doAct({t:a})});
 
@@ -479,21 +506,33 @@ function pickDlg(c){const two=c===3;let sel=[];
    $('pk').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(two){if(sel.length<2)sel.push(i)}else sel=[i];draw()};
    $('clr').onclick=()=>{if(two&&sel.length){sel=[];draw()}else closeDlg()};
    $('ok').onclick=()=>{closeDlg();doAct(two?{t:'dev',c,r:sel[0],s:sel[1]}:{t:'dev',c,r:sel[0]})}};draw()}
-function tradeDlg(){const P=S.P[S.turn],give=[0,0,0,0,0],get=[0,0,0,0,0];
-  const draw=()=>{openDlg(`<h2>הצעת עסקה</h2><p class="note">כל שאר השחקנים יראו את ההצעה, והראשון שמסכים סוגר את העסקה. שחקני מחשב עונים לבד.</p>
-   ${mode==='local'?`<label>מה יש לשאר השחקנים</label>${handsHtml(others(S,S.turn))}`:`<p class="note">${others(S,S.turn).map(i=>`${esc(S.P[i].name)}: ${tot(S.P[i])} קלפים`).join(' · ')}</p>`}
-   <div class="tr"><span></span><span class="h">אני נותן</span><span class="h">אני מבקש</span></div>
-   ${RES.map((r,i)=>`<div class="tr"><span class="rc" style="background:${RCOL[i]};padding:6px"><span>${r} (${P.res[i]})</span></span>
+function tradeDlg(){const me0=S.turn,P=S.P[me0],give=[0,0,0,0,0],get=[0,0,0,0,0],oth=others(S,me0);let to=oth.slice(),open=false;
+  const draw=()=>{openDlg(`<h2>הצעת עסקה</h2>
+   <div class="seg"><button id="m0" aria-pressed="${!open}">אני מבקש משהו מסוים</button><button id="m1" aria-pressed="${open}">הצעה פתוחה</button></div>
+   <p class="note">${open?'אתם בוחרים מה אתם נותנים, והשחקנים מציעים מה הם ייתנו בתמורה. אתם בוחרים את ההצעה שמתאימה לכם.':'הראשון שמסכים סוגר את העסקה. שחקני מחשב עונים לבד.'}</p>
+   <label>למי מציעים</label><div class="tos">${oth.map(i=>`<button data-to="${i}" aria-pressed="${to.includes(i)}">${chip(i)}${esc(S.P[i].name)}</button>`).join('')}</div>
+   ${mode==='local'?`<details class="peek" open><summary>מה יש לשאר השחקנים</summary>${handsHtml(oth)}</details>`:`<p class="note">${oth.map(i=>`${esc(S.P[i].name)}: ${tot(S.P[i])} קלפים`).join(' · ')}</p>`}
+   <div class="tr"${open?' style="grid-template-columns:7em 1fr"':''}><span></span><span class="h">אני נותן</span>${open?'':'<span class="h">אני מבקש</span>'}</div>
+   ${RES.map((r,i)=>`<div class="tr"${open?' style="grid-template-columns:7em 1fr"':''}><span class="rc" style="background:${RCOL[i]};padding:6px"><span>${r} (${P.res[i]})</span></span>
    <div class="st"><button data-s="g${i}-" aria-label="פחות">−</button><b>${give[i]}</b><button data-s="g${i}+" aria-label="עוד">+</button></div>
-   <div class="st"><button data-s="w${i}-" aria-label="פחות">−</button><b>${get[i]}</b><button data-s="w${i}+" aria-label="עוד">+</button></div></div>`).join('')}
-   <div class="row2"><button class="b" id="ok">שלח הצעה</button><button class="b alt" id="x">ביטול</button></div>`);
+   ${open?'':`<div class="st"><button data-s="w${i}-" aria-label="פחות">−</button><b>${get[i]}</b><button data-s="w${i}+" aria-label="עוד">+</button></div>`}</div>`).join('')}
+   <div class="row2"><button class="b" id="ok" ${to.length?'':'disabled'}>שלח הצעה</button><button class="b alt" id="x">ביטול</button></div>`);
+   $('m0').onclick=()=>{open=false;draw()};$('m1').onclick=()=>{open=true;draw()};
+   $('dlg').querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const i=+b.dataset.to;to=to.includes(i)?to.filter(x=>x!==i):[...to,i];draw()});
    $('dlg').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const[s,k,d]=[b.dataset.s[0],+b.dataset.s[1],b.dataset.s[2]],arr=s==='g'?give:get;
      if(d==='+'){if(s==='g'&&arr[k]>=P.res[k])return;if(arr[k]<9)arr[k]++}else if(arr[k]>0)arr[k]--;const o=s==='g'?get:give;if(o[k]&&arr[k])o[k]=0;draw();$('dlg').querySelector(`[data-s="${b.dataset.s}"]`)?.focus()});
-   $('ok').onclick=()=>{closeDlg();doAct({t:'offer',give:[...give],get:[...get]})};$('x').onclick=closeDlg};draw()}
+   $('ok').onclick=()=>{closeDlg();doAct({t:'offer',give:[...give],get:open?[0,0,0,0,0]:[...get],to:[...to],open})};$('x').onclick=closeDlg};draw()}
+function bidDlg(p){const P=S.P[p],O=S.offer,out=(O.bids&&O.bids[p]||[0,0,0,0,0]).slice();
+  const draw=()=>{openDlg(`<h2>${mode==='local'&&N(S)>2?esc(P.name)+', ':''}מה תיתנו בתמורה?</h2><p>${esc(S.P[O.from].name)} נותן <b>${resList(O.give)}</b>. בחרו מה אתם מוכנים לתת לו.</p>
+   ${RES.map((r,i)=>`<div class="tr" style="grid-template-columns:7em 1fr"><span class="rc" style="background:${RCOL[i]};padding:6px"><span>${r} (${P.res[i]})</span></span>
+   <div class="st"><button data-d="${i}-" aria-label="פחות">−</button><b>${out[i]}</b><button data-d="${i}+" aria-label="עוד">+</button></div></div>`).join('')}
+   <div class="row2"><button class="b" id="ok" ${out.some(Boolean)?'':'disabled'}>שלח הצעה נגדית</button><button class="b alt" id="x">ביטול</button></div>`);
+   $('dlg').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d[0];if(b.dataset.d[1]==='+'){if(out[i]<P.res[i])out[i]++}else if(out[i]>0)out[i]--;draw();$('dlg').querySelector(`[data-d="${b.dataset.d}"]`)?.focus()});
+   $('ok').onclick=()=>{closeDlg();doAct({t:'bid',cards:[...out]},p)};$('x').onclick=closeDlg};draw()}
 
 let rows=store.get('isle-rows')||[{name:'שחקן 1',bot:false},{name:'מחשב 1',bot:true}];
 function menu(){let tab=(mode==='online'||lan)?'on':'loc';const saved=store.get('isle-local');
-  const draw=()=>{openDlg(`<h2>אי הסוחרים <small class="note" style="font-family:Heebo">גרסה 1.4</small></h2><p>משחק מסחר והתיישבות ל-2 עד 4 שחקנים, אנשים או מחשב. ראשון ל-10 נקודות מנצח.</p>
+  const draw=()=>{openDlg(`<h2>אי הסוחרים <small class="note" style="font-family:Heebo">גרסה 1.5</small></h2><p>משחק מסחר והתיישבות ל-2 עד 4 שחקנים, אנשים או מחשב. ראשון ל-10 נקודות מנצח.</p>
    <div class="seg"><button id="sl" aria-pressed="${tab==='loc'}">על מכשיר אחד</button><button id="so" aria-pressed="${tab==='on'}">${lan?'שני מכשירים':'אונליין עם חבר'}</button></div>
    ${tab==='loc'?`<label>שחקנים</label><div id="rows">${rows.map((r,i)=>`<div class="prow">${chip(i)}<input data-n="${i}" value="${esc(r.name)}" maxlength="16" aria-label="שם שחקן ${i+1}"><button class="tg" data-t="${i}" aria-pressed="${r.bot}">${r.bot?'מחשב':'אדם'}</button>${rows.length>2?`<button class="rm" data-r="${i}" aria-label="הסר">✕</button>`:''}</div>`).join('')}</div>
      ${rows.length<4?'<button class="b alt" id="add" style="margin-top:6px;width:100%">+ הוסף שחקן</button>':''}
