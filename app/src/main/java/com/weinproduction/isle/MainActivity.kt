@@ -64,7 +64,7 @@ class MainActivity : Activity() {
         }
 
         buildUi()
-        web.loadUrl("http://127.0.0.1:$port/")
+        web.loadUrl("http://127.0.0.1:$port/chat")
         refreshAddress()
     }
 
@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         panel.addView(status)
 
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        btns.addView(button("צור רשת למשחק") { startHotspot() },
+        btns.addView(button("צור רשת") { startHotspot() },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         btns.addView(button("רענן כתובת") { refreshAddress() },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -238,7 +238,7 @@ class MainActivity : Activity() {
             return
         }
         val addrs = lanAddresses().filter { !it.first.startsWith("rmnet") && !it.first.startsWith("ccmni") }
-        val url = addrs.firstOrNull()?.let { "http://${it.second}:$port" }
+        val url = addrs.firstOrNull()?.let { "http://${it.second}:$port/chat" }
         val sb = StringBuilder()
         if (ssid != null) {
             sb.append("רשת: $ssid\nסיסמה: ${pass ?: "—"}\n")
@@ -246,17 +246,17 @@ class MainActivity : Activity() {
             capWifi.text = "1. במצלמת האייפון: סריקה מחברת לרשת"
         } else {
             qrWifi.setImageDrawable(null)
-            capWifi.text = "1. לחצו \"צור רשת למשחק\"\n(או הפעילו נקודה חמה)"
+            capWifi.text = "1. לחצו \"צור רשת\"\n(או הפעילו נקודה חמה)"
         }
         if (url != null) {
-            sb.append("כתובת המשחק: $url")
+            sb.append("כתובת הצ'ט: $url")
             if (addrs.size > 1) sb.append("\n(כתובות נוספות: ${addrs.drop(1).joinToString { it.second }})")
             qrUrl.setImageBitmap(qr(url))
-            capUrl.text = "2. סריקה פותחת את המשחק ב-Safari"
+            capUrl.text = "2. סריקה פותחת את הצ'ט ב-Safari\n(יש בו כפתור למשחק)"
         } else {
-            sb.append("אין עדיין רשת מקומית. לחצו \"צור רשת למשחק\".")
+            sb.append("אין עדיין רשת מקומית. לחצו \"צור רשת\".")
             qrUrl.setImageDrawable(null)
-            capUrl.text = "2. כתובת המשחק תופיע כאן"
+            capUrl.text = "2. כתובת הצ'ט תופיע כאן"
         }
         status.text = sb.toString()
     }

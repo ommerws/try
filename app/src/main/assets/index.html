@@ -34,7 +34,7 @@ h1,h2,h3{font-family:"Secular One",Heebo,sans-serif;font-weight:400;line-height:
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
 </style>
 <div class="wrap">
-<header class="top"><h1>אי הסוחרים</h1><span class="code" id="codeTag" hidden></span><button class="tb" id="menuBtn">משחק חדש</button></header>
+<header class="top"><h1>אי הסוחרים</h1><span class="code" id="codeTag" hidden></span><a class="tb" id="chatBtn" href="/chat" hidden style="text-decoration:none">💬 צ'ט<b id="chatN" hidden style="background:#f2b33d;color:#1d1d1b;border-radius:999px;padding:0 7px;font-size:14px"></b></a><button class="tb" id="menuBtn">משחק חדש</button></header>
 <section class="handbar" id="handbar" aria-label="הקלפים ביד"></section>
 <section class="boardbox"><svg id="board" viewBox="-266 -244 532 488" role="img" aria-label="לוח המשחק"></svg></section>
 
@@ -578,6 +578,12 @@ function goOnline(c,seat){stopOnline();goOnline.ready=false;mode='online';code=c
   unsub=gdoc.onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(loadTimer);if(!snap.exists)return;const d=snap.data();if(busy&&(d.rev||0)<rev)return;rev=d.rev||0;const prevS=S;S=fix(d.s);if(goOnline.ready)notify(prevS,S);goOnline.ready=true;render()},
     err=>{clearTimeout(loadTimer);toast('החיבור למשחק נותק')})}
 $('menuBtn').onclick=menu;
+// chat button: shown when the page comes from the host phone; counts messages not yet read
+(function chatBadge(){const seen=()=>{try{return JSON.parse(localStorage.getItem('isle-chat-seen'))||0}catch(e){return 0}};
+  const tick=async()=>{try{const r=await fetch('/api/chat?since='+seen(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+    $('chatBtn').hidden=false;const tk=store.get('isle-token')||'';const n=j.msgs.filter(m=>!String(m.cid||'').startsWith(tk+'-')).length;
+    const b=$('chatN');b.hidden=!n;b.textContent=n;if(n&&n>(chatBadge.n||0)){toast('הודעה חדשה בצ\'ט');try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}chatBadge.n=n}catch(e){}
+    setTimeout(tick,3000)};tick()})();
 
 // ---------- boot ----------
 const saved=store.get('isle-local');

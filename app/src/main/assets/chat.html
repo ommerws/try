@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b5768">
+<title>צ'ט · אי הסוחרים</title>
+<style>
+/* Same island as the game: teal sea, ivory cards. Messages are notes passed between two seats. */
+:root{color-scheme:light dark;--sea:light-dark(#0e6a7e,#08313d);--sea2:light-dark(#0b5768,#062631);--card:light-dark(#fbf5e6,#1d2a30);--mine:light-dark(#d9f3c7,#24503a);--ink:light-dark(#1d1d1b,#f1ece0);--mut:light-dark(#6b645a,#a9b3b5);--line:light-dark(#e2d8c2,#33444b);--acc:#f2b33d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:17px/1.45 Heebo,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+button,input,textarea{font:inherit}button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--sea2);color:#fff}
+header h1{font:400 24px "Secular One",Heebo,sans-serif;margin:0;flex:1}
+.st{display:flex;align-items:center;gap:6px;font-size:14px;opacity:.9}
+.st i{width:10px;height:10px;border-radius:50%;background:#7bd88f}
+.st.off i{background:#f06b5b}
+.tb{border:0;border-radius:10px;padding:6px 12px;min-height:40px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
+#list{flex:1;overflow-y:auto;padding:12px 10px 6px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.day{align-self:center;background:rgba(0,0,0,.22);color:#fff;font-size:13px;padding:2px 10px;border-radius:8px;margin:6px 0}
+.m{max-width:82%;align-self:flex-start;background:var(--card);border-radius:14px;border-start-start-radius:4px;padding:6px 10px 4px;box-shadow:0 2px 0 rgba(0,0,0,.15);white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:var(--mine);border-start-start-radius:14px;border-start-end-radius:4px}
+.m b{display:block;font-size:13px;color:#b0701a}
+.m.me b{display:none}
+.m .t{display:block;font-size:12px;color:var(--mut);text-align:end;direction:ltr}
+.m.big{font-size:40px;line-height:1.1;background:transparent;box-shadow:none;padding:0 4px}
+.m.big .t,.m.big b{font-size:12px;color:rgba(255,255,255,.8)}
+.empty{margin:auto;color:#fff;text-align:center;opacity:.85;padding:20px}
+.quick{display:flex;gap:6px;padding:0 10px 6px;overflow-x:auto}
+.quick button{border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;min-height:40px;min-width:46px;padding:4px 12px;font-size:20px;flex:none}
+form{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);background:var(--sea2)}
+textarea{flex:1;resize:none;border:0;border-radius:20px;padding:10px 14px;background:var(--card);color:var(--ink);max-height:120px;min-height:44px;line-height:1.35}
+.send{border:0;border-radius:50%;width:48px;height:48px;background:#1f7a52;color:#fff;font-size:22px;flex:none;display:grid;place-items:center}
+.who{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:20px}
+.who[hidden]{display:none}
+.who div{background:var(--card);border-radius:16px;padding:18px;width:min(360px,100%);display:grid;gap:10px}
+.who h2{margin:0;font:400 24px "Secular One",Heebo,sans-serif}
+.who input{border:2px solid var(--line);border-radius:10px;padding:10px;background:transparent;color:var(--ink)}
+.who button{border:0;border-radius:10px;min-height:46px;background:#1f7a52;color:#fff;font-weight:600}
+.unread{position:fixed;bottom:150px;inset-inline-start:50%;transform:translateX(50%);background:var(--acc);color:#1d1d1b;border:0;border-radius:999px;padding:6px 14px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.unread[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>צ'ט</h1>
+  <span class="st" id="st"><i></i><span id="stT">מתחבר…</span></span>
+  <button class="tb" id="nameBtn" aria-label="שינוי שם">✎</button>
+  <a class="tb" href="/">🎲 למשחק</a>
+</header>
+<main id="list" aria-live="polite"><p class="empty" id="empty">עוד אין הודעות.<br>כתבו משהו — זה עובר דרך הרשת של הטלפון המארח, בלי אינטרנט.</p></main>
+<button class="unread" id="unread" hidden>הודעות חדשות ↓</button>
+<div class="quick" id="quick">
+  <button type="button">👍</button><button type="button">❤️</button><button type="button">😂</button><button type="button">😘</button><button type="button">😴</button><button type="button">🍫</button><button type="button">☕</button><button type="button">🎲?</button>
+</div>
+<form id="f" autocomplete="off">
+  <textarea id="tx" rows="1" placeholder="הודעה…" enterkeyhint="send" aria-label="הודעה"></textarea>
+  <button class="send" aria-label="שליחה">➤</button>
+</form>
+<div class="who" id="who" hidden><div>
+  <h2>איך לקרוא לך?</h2>
+  <input id="whoIn" maxlength="16" placeholder="למשל עומר">
+  <button id="whoOk">התחלה</button>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let token=store.get('isle-token');if(!token){token=Math.random().toString(36).slice(2,12);store.set('isle-token',token)}
+let name=store.get('isle-name')||'';
+let outbox=store.get('isle-chat-out')||[];          // messages not yet confirmed by the host
+let seen=store.get('isle-chat-seen')||0;            // last message id this device has shown
+let last=0,msgs=[],fails=0,unread=0,loaded=false;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mine=m=>String(m.cid||'').startsWith(token+'-');
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const onlyEmoji=s=>s.length<=8&&/^\p{Extended_Pictographic}[\p{Extended_Pictographic}‍️\u{1F3FB}-\u{1F3FF}\s]*$/u.test(s);
+
+async function tfetch(u,o,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||6000);try{return await fetch(u,{...(o||{}),cache:'no-store',signal:c.signal})}finally{clearTimeout(t)}}
+
+function setStatus(ok){$('st').classList.toggle('off',!ok);$('stT').textContent=ok?'מחובר':'אין קשר למארח'}
+
+const nearBottom=()=>{const l=$('list');return l.scrollHeight-l.scrollTop-l.clientHeight<80};
+const toBottom=()=>{const l=$('list');l.scrollTop=l.scrollHeight;unread=0;$('unread').hidden=true;updTitle()};
+function updTitle(){document.title=(unread&&document.hidden?`(${unread}) `:'')+"צ'ט · אי הסוחרים"}
+
+function render(){
+  const stick=nearBottom()||!loaded;
+  const all=[...msgs,...outbox.map(o=>({...o,pending:true}))];
+  $('empty').hidden=all.length>0;
+  let html='',day='';
+  for(const m of all){
+    const d=new Date(m.t).toDateString();if(d!==day){day=d;html+=`<div class="day">${new Date(m.t).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})}</div>`}
+    const me=m.pending||mine(m),big=onlyEmoji(m.text.trim());
+    html+=`<div class="m${me?' me':''}${big?' big':''}"><b>${esc(m.name)}</b>${esc(m.text)}<span class="t">${m.pending?'🕓 ':''}${hhmm(m.t)}${me&&!m.pending?' ✓':''}</span></div>`;
+  }
+  $('list').querySelectorAll('.m,.day').forEach(n=>n.remove());
+  $('list').insertAdjacentHTML('beforeend',html);
+  if(stick)toBottom();else if(unread)$('unread').hidden=false;
+}
+
+// gentle ping for an incoming message (sound needs one tap on the page first on iPhone)
+let ac=null;
+document.addEventListener('pointerdown',()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}},{passive:true});
+function ping(){try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}
+  try{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(880,ac.currentTime);o.frequency.setValueAtTime(1320,ac.currentTime+.09);
+    g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.25,ac.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.3);
+    o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.32)}catch(e){}}
+
+async function poll(){
+  try{
+    const r=await tfetch('/api/chat?since='+last);if(!r.ok)throw 0;const j=await r.json();
+    fails=0;setStatus(true);
+    if(j.last<last){msgs=[];last=0;return poll()}       // host was reset
+    if(j.msgs.length){
+      msgs.push(...j.msgs);last=j.last;
+      const ids=new Set(j.msgs.map(m=>m.cid));outbox=outbox.filter(o=>!ids.has(o.cid));store.set('isle-chat-out',outbox);
+      const fresh=j.msgs.filter(m=>m.id>seen&&!mine(m));
+      if(loaded&&fresh.length){ping();if(!nearBottom()||document.hidden)unread+=fresh.length}
+      seen=Math.max(seen,last);store.set('isle-chat-seen',seen);
+      render();updTitle();
+    }else if(!loaded)render();
+    loaded=true;
+  }catch(e){if(++fails>=2)setStatus(false)}
+  flush();
+}
+let flushing=false;
+async function flush(){if(flushing||!outbox.length)return;flushing=true;
+  try{for(const o of [...outbox]){const r=await tfetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(o)},8000);if(!r.ok)throw 0}}
+  catch(e){}finally{flushing=false}}
+
+function send(text){text=text.trim();if(!text)return;if(!name){askName();return}
+  const o={cid:token+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,text,t:Date.now()};
+  outbox.push(o);store.set('isle-chat-out',outbox);render();toBottom();flush().then(()=>setTimeout(poll,100))}
+
+$('f').onsubmit=e=>{e.preventDefault();send($('tx').value);$('tx').value='';grow();$('tx').focus()};
+$('tx').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!('ontouchstart' in window)){e.preventDefault();$('f').requestSubmit()}});
+const grow=()=>{const t=$('tx');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'};
+$('tx').addEventListener('input',grow);
+$('quick').onclick=e=>{const b=e.target.closest('button');if(b)send(b.textContent)};
+$('unread').onclick=toBottom;
+$('list').addEventListener('scroll',()=>{if(nearBottom()){unread=0;$('unread').hidden=true;updTitle()}},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updTitle();poll()}});
+
+function askName(){$('whoIn').value=name;$('who').hidden=false;setTimeout(()=>$('whoIn').focus(),50)}
+$('whoOk').onclick=()=>{const v=$('whoIn').value.trim();if(!v)return;name=v.slice(0,16);store.set('isle-name',name);$('who').hidden=true;outbox.forEach(o=>o.name=name);flush()};
+$('whoIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('whoOk').click()});
+$('nameBtn').onclick=askName;
+if(!name)askName();
+
+(function loop(){poll().finally(()=>setTimeout(loop,1200))})();
+</script>
+</body>
+</html>

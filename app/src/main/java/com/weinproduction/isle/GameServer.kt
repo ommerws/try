@@ -2,6 +2,7 @@ package com.weinproduction.isle
 
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -15,6 +16,12 @@ class GameServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
     private val docs = ConcurrentHashMap<String, String>()
     private val file = File(ctx.filesDir, "docs.json")
     private val page: ByteArray by lazy { ctx.assets.open("index.html").use { it.readBytes() } }
+    private val chatPage: ByteArray by lazy { ctx.assets.open("chat.html").use { it.readBytes() } }
+
+    // ---- chat: an ordered list of messages, each {id, cid, name, text, t} ----
+    private val chatFile = File(ctx.filesDir, "chat.json")
+    private val chat = ArrayList<JSONObject>()
+    private var chatSeq = 0L
 
     init {
         try {
@@ -23,6 +30,52 @@ class GameServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                 o.keys().forEach { k -> docs[k] = o.getString(k) }
             }
         } catch (_: Exception) { }
+        try {
+            if (chatFile.exists()) {
+                val a = JSONArray(chatFile.readText())
+                for (i in 0 until a.length()) chat.add(a.getJSONObject(i))
+                chatSeq = chat.lastOrNull()?.optLong("id") ?: 0L
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun readBody(session: IHTTPSession, max: Int): String? {
+        val len = session.headers["content-length"]?.toIntOrNull() ?: 0
+        if (len <= 0 || len > max) return null
+        val buf = ByteArray(len)
+        var read = 0
+        while (read < len) {
+            val n = session.inputStream.read(buf, read, len - read)
+            if (n < 0) break
+            read += n
+        }
+        return String(buf, 0, read, Charsets.UTF_8)
+    }
+
+    private fun chatSince(since: Long): String = synchronized(chat) {
+        val a = JSONArray()
+        chat.filter { it.optLong("id") > since }.takeLast(500).forEach { a.put(it) }
+        JSONObject().put("msgs", a).put("last", chatSeq).toString()
+    }
+
+    private fun chatPost(body: String): String {
+        val m = JSONObject(body)
+        val text = m.optString("text").trim().take(2000)
+        val name = m.optString("name").trim().take(24).ifEmpty { "אורח" }
+        val cid = m.optString("cid").take(40)
+        if (text.isEmpty()) return "{\"error\":\"empty\"}"
+        synchronized(chat) {
+            // the same message sent twice (retry after a weak connection) is kept once
+            val dup = cid.isNotEmpty() && chat.takeLast(200).any { it.optString("cid") == cid }
+            if (!dup) {
+                chatSeq++
+                chat.add(JSONObject().put("id", chatSeq).put("cid", cid).put("name", name)
+                    .put("text", text).put("t", System.currentTimeMillis()))
+                while (chat.size > 3000) chat.removeAt(0)
+                try { chatFile.writeText(JSONArray(chat).toString()) } catch (_: Exception) { }
+            }
+        }
+        return "{\"ok\":true}"
     }
 
     private fun save() {
@@ -44,6 +97,20 @@ class GameServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                 "/api/ping" -> newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", "isle-ok").apply {
                     addHeader("Cache-Control", "no-store")
                 }
+                "/api/chat" -> {
+                    if (session.method == Method.POST) {
+                        val body = readBody(session, 20_000)
+                            ?: return json("{\"error\":\"size\"}", Response.Status.BAD_REQUEST)
+                        json(chatPost(body))
+                    } else {
+                        val since = session.parameters["since"]?.firstOrNull()?.toLongOrNull() ?: 0L
+                        json(chatSince(since))
+                    }
+                }
+                "/chat", "/chat/" -> newFixedLengthResponse(
+                    Response.Status.OK, "text/html; charset=utf-8",
+                    ByteArrayInputStream(chatPage), chatPage.size.toLong()
+                ).apply { addHeader("Cache-Control", "no-store") }
                 "/api/doc" -> {
                     val p = session.parameters["p"]?.firstOrNull()
                         ?: return json("{\"error\":\"missing p\"}", Response.Status.BAD_REQUEST)
