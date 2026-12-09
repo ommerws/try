@@ -58,23 +58,41 @@ class GameServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
         JSONObject().put("msgs", a).put("last", chatSeq).toString()
     }
 
-    private fun chatPost(body: String): String {
+    private val prefs = ctx.getSharedPreferences("host", Context.MODE_PRIVATE)
+
+    /** a reply typed in the notification, sent as this phone's own chat user */
+    fun postFromHost(text: String) {
+        val token = prefs.getString("token", null) ?: "host"
+        val name = prefs.getString("name", null) ?: "מארח"
+        val body = JSONObject().put("cid", token + "-n" + System.currentTimeMillis().toString(36))
+            .put("name", name).put("text", text).toString()
+        chatPost(body, true)
+    }
+
+    private fun chatPost(body: String, local: Boolean): String {
         val m = JSONObject(body)
         val text = m.optString("text").trim().take(2000)
         val name = m.optString("name").trim().take(24).ifEmpty { "אורח" }
         val cid = m.optString("cid").take(40)
         if (text.isEmpty()) return "{\"error\":\"empty\"}"
+        if (local && cid.contains('-')) {
+            // remember who uses the chat on this phone, for replies from the notification
+            prefs.edit().putString("token", cid.substringBefore('-')).putString("name", name).apply()
+        }
+        var added: JSONObject? = null
         synchronized(chat) {
             // the same message sent twice (retry after a weak connection) is kept once
             val dup = cid.isNotEmpty() && chat.takeLast(200).any { it.optString("cid") == cid }
             if (!dup) {
                 chatSeq++
-                chat.add(JSONObject().put("id", chatSeq).put("cid", cid).put("name", name)
-                    .put("text", text).put("t", System.currentTimeMillis()))
+                added = JSONObject().put("id", chatSeq).put("cid", cid).put("name", name)
+                    .put("text", text).put("t", System.currentTimeMillis())
+                chat.add(added!!)
                 while (chat.size > 3000) chat.removeAt(0)
                 try { chatFile.writeText(JSONArray(chat).toString()) } catch (_: Exception) { }
             }
         }
+        added?.let { msg -> try { Host.onChat?.invoke(msg, local) } catch (_: Exception) { } }
         return "{\"ok\":true}"
     }
 
@@ -101,7 +119,7 @@ class GameServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                     if (session.method == Method.POST) {
                         val body = readBody(session, 20_000)
                             ?: return json("{\"error\":\"size\"}", Response.Status.BAD_REQUEST)
-                        json(chatPost(body))
+                        json(chatPost(body, session.remoteIpAddress == "127.0.0.1"))
                     } else {
                         val since = session.parameters["since"]?.firstOrNull()?.toLongOrNull() ?: 0L
                         json(chatSince(since))
